@@ -25,7 +25,7 @@ import { HabitIcon } from './HabitIcon';
 interface HabitGridProps {
   habits: Habit[];
   days: CalendarDay[];
-  onToggleHabit: (habitId: string, dateStr: string) => void;
+  onToggleHabit: (habitId: string, dateStr: string) => Promise<boolean>;
   onEditHabit?: (habit: Habit) => void;
   onDeleteHabit: (habitId: string) => void;
   onReorderHabits?: (reorderedHabits: Habit[]) => void;
@@ -322,40 +322,18 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Handle checking a cell with strict accountability checks
-  const handleCellClick = (habitId: string, day: CalendarDay, isCurrentlyChecked: boolean) => {
-    // 1. Future dates cannot be checked
-    if (day.isFuture) return;
+  const handleCellClick = async (habitId: string, day: CalendarDay, isCurrentlyChecked: boolean) => {
+    if (day.isFuture || (isLocked && !day.isToday)) return;
+    const saved = await onToggleHabit(habitId, day.dateStr);
+    if (!saved || isCurrentlyChecked) return;
 
-    // 2. Today is always editable
-    if (day.isToday) {
-      onToggleHabit(habitId, day.dateStr);
-      if (!isCurrentlyChecked) {
-        confetti({
-          particleCount: 28,
-          spread: 45,
-          origin: { y: 0.7 },
-          colors: ['#10b981', '#6366f1', '#f59e0b', '#06b6d4'],
-          disableForReducedMotion: true,
-        });
-      }
-      return;
-    }
-
-    // 3. Past dates when locked — cannot edit
-    if (isLocked) return;
-
-    // 4. Past dates when unlocked
-    onToggleHabit(habitId, day.dateStr);
-    if (!isCurrentlyChecked) {
-      confetti({
-        particleCount: 20,
-        spread: 35,
-        origin: { y: 0.7 },
-        colors: ['#10b981', '#6366f1', '#f59e0b'],
-        disableForReducedMotion: true,
-      });
-    }
+    confetti({
+      particleCount: day.isToday ? 28 : 20,
+      spread: day.isToday ? 45 : 35,
+      origin: { y: 0.7 },
+      colors: day.isToday ? ['#10b981', '#6366f1', '#f59e0b', '#06b6d4'] : ['#10b981', '#6366f1', '#f59e0b'],
+      disableForReducedMotion: true,
+    });
   };
 
   // Calculate daily totals for formula summary row

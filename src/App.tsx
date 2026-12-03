@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Habit, HabitCategory, MonthSummary } from './types/habit';
 import { getDefaultHabits } from './data/initialHabits';
 import { getDaysForMonth, getMonthName, calculateHabitStreak } from './utils/dateUtils';
@@ -16,19 +16,14 @@ import { LandingPage } from './components/LandingPage';
 import { MobileBottomBar } from './components/MobileBottomBar';
 import { PWAInstallModal } from './components/PWAInstallModal';
 import { usePWAInstall } from './hooks/usePWAInstall';
-import { User } from '@supabase/supabase-js';
+import { readOfflineHabitProfile, saveHabitProfile } from './lib/habitProfile';
+import type { HabitProfile } from './lib/habitProfile';
 import { useTheme } from './hooks/useTheme';
-import {
-  supabase,
-  signOut,
-  fetchCloudHabits,
-  upsertCloudHabit,
-  upsertAllCloudHabits,
-  deleteCloudHabit,
-} from './lib/supabase';
+import { supabase, signOut } from './lib/supabase';
+import { applyOperation } from './lib/habitSync';
+import { downloadLegacyBackup, GUEST_STORAGE_KEY, LEGACY_STORAGE_KEYS, readGuestWorkspace } from './lib/guestHabits';
+import { useHabitSync } from './hooks/useHabitSync';
 
-const LOCAL_STORAGE_KEY = 'daybit_habits_v2';
-const OLD_LOCAL_STORAGE_KEY = 'daybit_habits_v1';
 const SETUP_STORAGE_KEY = 'daybit_setup_complete_v1';
 const LANDING_SEEN_KEY = 'daybit_landing_seen_v1';
 
@@ -37,8 +32,9 @@ export default function App() {
   const { theme, toggleTheme } = useTheme();
 
   // ── Authentication & Cloud Sync States ──
-  const [user, setUser] = useState<User | null>(null);
-  const [isSyncing, setIsSyncing] = useState(false);
+  const [user, setUser] = useState<HabitProfile | null>(null);
+  const [sessionReady, setSessionReady] = useState(false);
+  const [recoveryError, setRecoveryError] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [mobileTab, setMobileTab] = useState<'today' | 'grid' | 'stats'>('today');
 
@@ -84,7 +80,7 @@ export default function App() {
         return true;
       }
       // If user already has stored habits from a prior visit, they are not a first-time user
-      if (localStorage.getItem(LOCAL_STORAGE_KEY) || localStorage.getItem(OLD_LOCAL_STORAGE_KEY)) {
+      if (LEGACY_STORAGE_KEYS.some((key) => localStorage.getItem(key))) {
         localStorage.setItem(SETUP_STORAGE_KEY, 'true');
         return true;
       }
@@ -111,7 +107,7 @@ export default function App() {
         // First-time visitor who has never seen the landing page and has no saved habits
         const hasSeenLanding = localStorage.getItem(LANDING_SEEN_KEY) === 'true';
         const hasExistingHabits = Boolean(
-          localStorage.getItem(LOCAL_STORAGE_KEY) || localStorage.getItem(OLD_LOCAL_STORAGE_KEY)
+          LEGACY_STORAGE_KEYS.some((key) => localStorage.getItem(key))
         );
         const hasCompletedSetup = localStorage.getItem(SETUP_STORAGE_KEY) === 'true';
 
@@ -175,32 +171,13 @@ export default function App() {
     return getDaysForMonth(currentDate.getFullYear(), currentDate.getMonth(), todayDate);
   }, [currentDate, todayDate]);
 
-  const [habits, setHabits] = useState<Habit[]>(() => {
-    try {
-      const savedV2 = localStorage.getItem(LOCAL_STORAGE_KEY);
-      if (savedV2) {
-        const parsed = JSON.parse(savedV2);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
-        }
-      }
-
-      // Check legacy v1 — if user created any custom habits, preserve them
-      const savedV1 = localStorage.getItem(OLD_LOCAL_STORAGE_KEY);
-      if (savedV1) {
-        const parsedV1 = JSON.parse(savedV1);
-        if (Array.isArray(parsedV1) && parsedV1.length > 0) {
-          const customHabits = parsedV1.filter((h: Habit) => !h.id.startsWith('h'));
-          if (customHabits.length > 0) {
-            return [...customHabits, ...getDefaultHabits()];
-          }
-        }
-      }
-    } catch (e) {
-      console.warn('Failed to parse habits from localStorage:', e);
-    }
-    return getDefaultHabits();
-  });
+  const [guest, setGuest] = useState(readGuestWorkspace);
+  const cloud = useHabitSync(
+    user?.id,
+    guest.legacySource ? getDefaultHabits() : guest.habits,
+    guest.habits.map((habit) => habit.id),
+  );
+  const habits = user ? cloud.habits : guest.habits;
 
   const todayDay = useMemo(() => days.find((d) => d.isToday), [days]);
   const todayCompletedCount = useMemo(() => {
@@ -214,62 +191,14 @@ export default function App() {
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
   const [isReorderMode, setIsReorderMode] = useState(false);
 
-  // Sync to localStorage
   useEffect(() => {
+    if (!sessionReady || user) return;
     try {
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(habits));
-    } catch (e) {
-      console.error('Error saving to localStorage:', e);
+      localStorage.setItem(GUEST_STORAGE_KEY, JSON.stringify(guest));
+    } catch (error) {
+      console.error('Error saving guest habits:', error);
     }
-  }, [habits]);
-
-  // Cloud sync handler when user is authenticated
-  const loadAndSyncUserHabits = useCallback(async (userId: string) => {
-    setIsSyncing(true);
-    try {
-      const cloudHabits = await fetchCloudHabits(userId);
-      if (cloudHabits && cloudHabits.length > 0) {
-        // Preserve locally saved habit order if available
-        try {
-          const localSaved = localStorage.getItem(LOCAL_STORAGE_KEY);
-          if (localSaved) {
-            const localHabits: Habit[] = JSON.parse(localSaved);
-            const orderMap = new Map(localHabits.map((h, i) => [h.id, i]));
-            cloudHabits.sort((a, b) => {
-              const orderA = orderMap.has(a.id) ? orderMap.get(a.id)! : 999;
-              const orderB = orderMap.has(b.id) ? orderMap.get(b.id)! : 999;
-              return orderA - orderB;
-            });
-          }
-        } catch (sortErr) {
-          console.warn('[Daybit Sync] Local order sort warning:', sortErr);
-        }
-
-        setHabits(cloudHabits);
-        try {
-          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(cloudHabits));
-        } catch (e) {
-          console.warn('[Daybit Sync] Local storage cache warning:', e);
-        }
-      } else {
-        // If user has no habits in the cloud yet, migrate their existing local habits!
-        try {
-          const localSaved = localStorage.getItem(LOCAL_STORAGE_KEY);
-          const initialToUpload = localSaved ? JSON.parse(localSaved) : getDefaultHabits();
-          if (Array.isArray(initialToUpload) && initialToUpload.length > 0) {
-            await upsertAllCloudHabits(userId, initialToUpload);
-            setHabits(initialToUpload);
-          }
-        } catch (seedErr) {
-          console.error('[Daybit Sync] Failed to seed initial cloud habits:', seedErr);
-        }
-      }
-    } catch (err) {
-      console.error('[Daybit Sync] Error fetching habits from cloud:', err);
-    } finally {
-      setIsSyncing(false);
-    }
-  }, []);
+  }, [guest, sessionReady, user]);
 
   const handleSetupComplete = useCallback(() => {
     setIsSetupComplete(true);
@@ -305,97 +234,32 @@ export default function App() {
       }
     }
 
-    supabase.auth.getSession().then(({ data: { session }, error }) => {
-      setIsAuthChecking(false);
-      if (error) {
-        console.warn('Error fetching Supabase session:', error.message);
-      }
-      const currentUser = session?.user ?? null;
-      setUser(currentUser);
-      if (currentUser) {
-        setIsSetupComplete(true);
-        try {
-          localStorage.setItem(SETUP_STORAGE_KEY, 'true');
-        } catch {
-          // ignore
-        }
-        loadAndSyncUserHabits(currentUser.id);
-      }
-    });
-
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      setSessionReady(true);
       setIsAuthChecking(false);
-      const currentUser = session?.user ?? null;
+      const offlineProfile = event === 'INITIAL_SESSION' && !navigator.onLine
+        ? readOfflineHabitProfile()
+        : null;
+      const currentUser = session?.user ?? offlineProfile;
+      if (session?.user) saveHabitProfile(session.user);
+      else if (event === 'SIGNED_OUT') saveHabitProfile(null);
       setUser(currentUser);
       if (currentUser) {
         setIsSetupComplete(true);
         try {
           localStorage.setItem(SETUP_STORAGE_KEY, 'true');
         } catch {
-          // ignore
+          // The session still provides access to the tracker.
         }
-        loadAndSyncUserHabits(currentUser.id);
       }
 
-      // Clean up hash/code from address bar once signed in
-      if (event === 'SIGNED_IN' && typeof window !== 'undefined') {
-        if (window.location.hash || window.location.search.includes('code=')) {
-          window.history.replaceState({}, document.title, window.location.pathname);
-        }
+      if (event === 'SIGNED_IN' && (window.location.hash || window.location.search.includes('code='))) {
+        window.history.replaceState({}, document.title, window.location.pathname);
       }
     });
 
-    return () => {
-      subscription.unsubscribe();
-    };
-  }, [loadAndSyncUserHabits]);
-
-  // ── Realtime Cross-Device Sync: instantly reflect ticks & habits across all open devices ──
-  useEffect(() => {
-    if (!user) return;
-
-    const channel = supabase
-      .channel(`public:habits:${user.id}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'habits',
-          filter: `user_id=eq.${user.id}`,
-        },
-        () => {
-          // Instantly refresh habits across all open devices when any change occurs in Supabase
-          loadAndSyncUserHabits(user.id);
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [user, loadAndSyncUserHabits]);
-
-  // ── Auto-refetch when user switches tabs or returns to app on any device ──
-  useEffect(() => {
-    if (!user) return;
-
-    const handleSyncOnVisible = () => {
-      if (document.visibilityState === 'visible') {
-        loadAndSyncUserHabits(user.id);
-      }
-    };
-
-    window.addEventListener('visibilitychange', handleSyncOnVisible);
-    window.addEventListener('focus', handleSyncOnVisible);
-
-    return () => {
-      window.removeEventListener('visibilitychange', handleSyncOnVisible);
-      window.removeEventListener('focus', handleSyncOnVisible);
-    };
-  }, [user, loadAndSyncUserHabits]);
-
-
+    return () => subscription.unsubscribe();
+  }, []);
 
   // Categories list derived from habits
   const categories = useMemo(() => {
@@ -453,153 +317,77 @@ export default function App() {
   }, [habits]);
 
   // Handlers
-  const handleToggleHabit = (habitId: string, dateStr: string) => {
-    let syncedHabit: Habit | null = null;
-
-    setHabits((prev) => {
-      const updated = prev.map((h) => {
-        if (h.id !== habitId) return h;
-        const currentVal = Boolean(h.completions[dateStr]);
-        const updatedCompletions = { ...h.completions };
-        if (currentVal) {
-          delete updatedCompletions[dateStr];
-        } else {
-          updatedCompletions[dateStr] = true;
-        }
-        const updatedHabit = {
-          ...h,
-          completions: updatedCompletions,
-        };
-        syncedHabit = updatedHabit;
-        return updatedHabit;
-      });
-      return updated;
-    });
-
-    // Also look up from current habits synchronously in case state updater was deferred
-    const currentHabit = habits.find((h) => h.id === habitId);
-    const targetHabitToSync = syncedHabit || (currentHabit ? {
-      ...currentHabit,
-      completions: {
-        ...currentHabit.completions,
-        [dateStr]: !currentHabit.completions[dateStr] ? true : undefined
-      }
-    } : null);
-
-    if (user && targetHabitToSync) {
-      setIsSyncing(true);
-      // Clean undefined keys
-      const cleanCompletions: Record<string, boolean> = {};
-      Object.entries(targetHabitToSync.completions).forEach(([k, v]) => {
-        if (v) cleanCompletions[k] = true;
-      });
-      const habitPayload: Habit = {
-        ...targetHabitToSync,
-        completions: cleanCompletions,
-      };
-
-      upsertCloudHabit(user.id, habitPayload)
-        .then(() => {
-          console.log('[Daybit Sync] Habit toggle synced successfully:', habitId);
-        })
-        .catch((err) => {
-          console.error('[Daybit Sync] Habit toggle sync failed:', err);
-        })
-        .finally(() => setIsSyncing(false));
+  const handleToggleHabit = async (habitId: string, dateStr: string): Promise<boolean> => {
+    function build(list: Habit[]) {
+      const habit = list.find((item) => item.id === habitId);
+      return habit ? {
+        kind: 'checkin' as const,
+        habitId,
+        date: dateStr,
+        completed: !habit.completions[dateStr],
+      } : undefined;
     }
+
+    if (user) return (await cloud.enqueue(build)) ?? false;
+    setGuest((current) => {
+      const operation = build(current.habits);
+      return operation ? { ...current, habits: applyOperation(current.habits, operation) } : current;
+    });
+    return true;
   };
 
   const handleAddHabit = (newHabitData: Omit<Habit, 'id' | 'createdAt' | 'completions'>) => {
-    const newHabit: Habit = {
-      ...newHabitData,
-      id: `habit_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-      createdAt: new Date().toISOString(),
-      completions: {},
+    const operation = {
+      kind: 'create' as const,
+      habit: {
+        ...newHabitData,
+        id: `habit_${Date.now()}_${Math.random().toString(36).slice(2)}`,
+        createdAt: new Date().toISOString(),
+      },
     };
-    setHabits((prev) => [newHabit, ...prev]);
-    if (user) {
-      setIsSyncing(true);
-      upsertCloudHabit(user.id, newHabit)
-        .catch((err) => console.error('[Daybit Sync] Add habit sync failed:', err))
-        .finally(() => setIsSyncing(false));
-    }
+    if (user) cloud.enqueue(() => operation);
+    else setGuest((current) => ({ ...current, habits: applyOperation(current.habits, operation) }));
   };
 
   const handleDeleteHabit = (habitId: string) => {
-    setHabits((prev) => prev.filter((h) => h.id !== habitId));
-    if (user) {
-      setIsSyncing(true);
-      deleteCloudHabit(user.id, habitId)
-        .catch((err) => console.error('[Daybit Sync] Delete habit sync failed:', err))
-        .finally(() => setIsSyncing(false));
-    }
+    const operation = { kind: 'delete' as const, habitId };
+    if (user) cloud.enqueue(() => operation);
+    else setGuest((current) => ({ ...current, habits: applyOperation(current.habits, operation) }));
   };
 
-  const handleEditHabit = (updatedHabit: Habit) => {
-    setHabits((prev) =>
-      prev.map((h) => (h.id === updatedHabit.id ? updatedHabit : h))
-    );
-    if (user) {
-      setIsSyncing(true);
-      upsertCloudHabit(user.id, updatedHabit)
-        .then(() => {
-          console.log('[Daybit Sync] Habit updated successfully in cloud:', updatedHabit.id);
-        })
-        .catch((err) => {
-          console.error('[Daybit Sync] Habit update failed:', err);
-        })
-        .finally(() => setIsSyncing(false));
-    }
+  const handleEditHabit = ({ completions: _completions, ...habit }: Habit) => {
+    const operation = { kind: 'edit' as const, habitId: habit.id, habit };
+    if (user) cloud.enqueue(() => operation);
+    else setGuest((current) => ({ ...current, habits: applyOperation(current.habits, operation) }));
   };
-
-  const reorderSyncTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleReorderHabits = (reorderedHabits: Habit[]) => {
-    let newMasterHabits: Habit[];
-    if (selectedCategory === 'all') {
-      newMasterHabits = reorderedHabits;
-    } else {
-      let reorderedIdx = 0;
-      newMasterHabits = habits.map((h) => {
-        if (h.category === selectedCategory) {
-          return reorderedHabits[reorderedIdx++];
-        }
-        return h;
-      });
+    if (selectedCategory !== 'all') {
+      let index = 0;
+      reorderedHabits = habits.map((habit) =>
+        habit.category === selectedCategory ? reorderedHabits[index++] : habit,
+      );
     }
-    setHabits(newMasterHabits);
-    try {
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(newMasterHabits));
-    } catch (e) {
-      console.warn('Failed to save reordered habits to localStorage:', e);
-    }
-    if (user) {
-      if (reorderSyncTimeoutRef.current) {
-        clearTimeout(reorderSyncTimeoutRef.current);
-      }
-      setIsSyncing(true);
-      reorderSyncTimeoutRef.current = setTimeout(() => {
-        upsertAllCloudHabits(user.id, newMasterHabits)
-          .catch((err) => console.error('[Daybit Sync] Reorder sync failed:', err))
-          .finally(() => setIsSyncing(false));
-      }, 500);
-    }
+    const order = reorderedHabits.map((habit) => habit.id);
+    if (user) cloud.reorder(order);
+    else setGuest((current) => {
+      const positions = new Map(order.map((id, index) => [id, index]));
+      return {
+        ...current,
+        habits: [...current.habits].sort(
+          (a, b) => (positions.get(a.id) ?? Infinity) - (positions.get(b.id) ?? Infinity),
+        ),
+      };
+    });
   };
 
   const handleSignOut = async () => {
     try {
       await signOut();
+      saveHabitProfile(null);
       setUser(null);
-      // Reset local state to default template habits so guest session starts clean
-      const defaults = getDefaultHabits();
-      setHabits(defaults);
-      try {
-        localStorage.removeItem(LOCAL_STORAGE_KEY);
-      } catch (e) {
-        console.warn('Failed to clear local storage on signout', e);
-      }
-    } catch (err) {
-      console.error('Error signing out:', err);
+    } catch {
+      setAuthBannerError('Could not sign out. Please try again.');
     }
   };
 
@@ -618,14 +406,17 @@ export default function App() {
   const monthName = getMonthName(currentDate.getMonth());
 
   const handleSaveSetupHabits = (newHabits: Habit[]) => {
-    setHabits(newHabits);
-    if (user) {
-      upsertAllCloudHabits(user.id, newHabits).catch(console.error);
-    }
+    setGuest((current) => ({ ...current, habits: newHabits }));
   };
 
+  const pending = cloud.state?.pending.some((entry) => entry.operation.kind !== 'initialize');
+  const syncMessage = cloud.error ?? (pending && !cloud.syncing
+    ? 'Changes are saved on this device and will sync when connected.'
+    : cloud.offline ? 'Offline. Showing habits saved on this device.' : undefined);
+  const canRecoverLegacy = Boolean(user && guest.legacySource);
+
   // Show smooth loading state while completing OAuth token exchange
-  if (isAuthChecking) {
+  if (isAuthChecking || !sessionReady) {
     return (
       <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-white dark:bg-[#0b0f19] text-slate-800 dark:text-slate-100 p-4">
         <img src="/icons/flame-emblem.png" alt="Daybit" className="h-14 w-14 object-contain mb-4 animate-pulse drop-shadow-sm block dark:hidden" />
@@ -726,7 +517,8 @@ export default function App() {
         onOpenAddModal={() => setIsAddModalOpen(true)}
         bestStreak={bestStreak}
         user={user}
-        isSyncing={isSyncing}
+        isSyncing={cloud.syncing}
+        syncWarning={syncMessage}
         onOpenAuthModal={() => setIsAuthModalOpen(true)}
         onSignOut={handleSignOut}
         theme={theme}
@@ -741,6 +533,37 @@ export default function App() {
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-[1700px] w-full mx-auto px-3 sm:px-6 py-3 sm:py-5 pb-24 sm:pb-6 space-y-4 sm:space-y-5 animate-fade-in">
+
+        {user && (syncMessage || cloud.state?.missingHabit) && (
+          <div role="status" className="rounded-xl border border-amber-300 px-3 py-2 text-sm dark:border-amber-800">
+            {syncMessage && (
+              <div>
+                {syncMessage}{' '}
+                <button type="button" className="underline" onClick={cloud.retry}>Retry sync</button>
+              </div>
+            )}
+            {cloud.state?.missingHabit && (
+              <div>
+                A pending change could not be synced because the habit was deleted.{' '}
+                <button type="button" className="underline" onClick={cloud.dismissMissing}>Dismiss</button>
+              </div>
+            )}
+          </div>
+        )}
+        {canRecoverLegacy && (
+          <div className="rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-700">
+            Older browser data is available as a recovery copy.{' '}
+            <button type="button" className="underline" onClick={() => {
+              try {
+                downloadLegacyBackup(guest.habits);
+                setRecoveryError(false);
+              } catch {
+                setRecoveryError(true);
+              }
+            }}>Download backup</button>
+            {recoveryError && <p role="status">Browser storage is unavailable. The backup could not be opened.</p>}
+          </div>
+        )}
 
         {/* ─────────────────────────────────────────────────────────────
             MOBILE-ONLY DEDICATED VIEW (Uncluttered, fast, tab-specific)
@@ -817,7 +640,7 @@ export default function App() {
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span className="leading-tight">
-                    {user ? 'Cloud & Local sync active' : 'Local storage auto-saved'}
+                    {user ? (syncMessage ?? 'Cloud & Local sync active') : 'Local storage auto-saved'}
                   </span>
                 </div>
                 <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">
@@ -877,7 +700,7 @@ export default function App() {
               <span>
                 <strong className="text-slate-700 dark:text-slate-200">{user ? 'Cloud & Local Auto-Save:' : 'Local Auto-Save:'}</strong>{' '}
                 {user
-                  ? 'Your habits and check-ins are synced to your cloud account and stored locally.'
+                  ? syncMessage ?? 'Your habits and check-ins are synced to your cloud account and stored locally.'
                   : 'Your habits and check-ins are saved in your browser. Sign in to sync across devices!'}
               </span>
             </div>

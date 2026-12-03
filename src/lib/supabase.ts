@@ -1,5 +1,6 @@
 import { createClient, User } from '@supabase/supabase-js';
 import { Habit } from '../types/habit';
+import type { QueuedOperation } from './habitSync';
 
 const DEFAULT_SUPABASE_URL = 'https://sfmpfkzswawjodzilpes.supabase.co';
 const DEFAULT_SUPABASE_ANON_KEY =
@@ -80,19 +81,6 @@ interface DbHabitRow {
   completions: Record<string, boolean>;
 }
 
-export const habitToDbRow = (habit: Habit, userId: string): DbHabitRow => ({
-  id: habit.id,
-  user_id: userId,
-  name: habit.name,
-  category: habit.category,
-  emoji: habit.emoji,
-  color: habit.color,
-  target_per_month: habit.targetPerMonth ?? null,
-  description: habit.description ?? null,
-  created_at: habit.createdAt,
-  completions: habit.completions,
-});
-
 export const dbRowToHabit = (row: DbHabitRow): Habit => ({
   id: row.id,
   name: row.name,
@@ -105,85 +93,30 @@ export const dbRowToHabit = (row: DbHabitRow): Habit => ({
   completions: row.completions || {},
 });
 
-export const fetchCloudHabits = async (userId: string): Promise<Habit[]> => {
-  const { data, error } = await supabase
-    .from('habits')
+async function verifyHabitSession(userId: string): Promise<void> {
+  const { data, error } = await supabase.auth.getSession();
+  if (error || data.session?.user.id !== userId) throw new Error('Habit account session is unavailable');
+}
+
+export async function fetchCloudHabits(userId: string): Promise<Habit[]> {
+  await verifyHabitSession(userId);
+  const { data, error } = await supabase.from('habits')
     .select('*')
     .eq('user_id', userId)
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    .order('id');
+  if (error) throw error;
+  await verifyHabitSession(userId);
+  return (data ?? []).map((row) => dbRowToHabit(row as DbHabitRow));
+}
 
-  if (error) {
-    console.error('Error fetching habits from cloud:', error);
-    throw error;
-  }
-
-  return (data || []).map((row) => dbRowToHabit(row as DbHabitRow));
-};
-
-export const upsertCloudHabit = async (userId: string, habit: Habit): Promise<void> => {
-  const row = habitToDbRow(habit, userId);
-  
-  // 1. Primary strategy: composite key (user_id, id)
-  let result = await supabase
-    .from('habits')
-    .upsert(row, { onConflict: 'user_id,id' });
-
-  // 2. Fallback strategy: legacy single 'id' primary key
-  if (result.error) {
-    console.warn('[Daybit Sync] Composite upsert failed, trying onConflict id:', result.error.message);
-    result = await supabase
-      .from('habits')
-      .upsert(row, { onConflict: 'id' });
-  }
-
-  // 3. Fallback strategy: direct UPDATE if row already exists
-  if (result.error) {
-    console.warn('[Daybit Sync] Upsert failed, trying direct update:', result.error.message);
-    result = await supabase
-      .from('habits')
-      .update(row)
-      .eq('id', habit.id)
-      .eq('user_id', userId);
-  }
-
-  if (result.error) {
-    console.error('[Daybit Sync] All save attempts failed for habit:', habit.id, result.error);
-    throw result.error;
-  }
-};
-
-export const upsertAllCloudHabits = async (userId: string, habits: Habit[]): Promise<void> => {
-  if (habits.length === 0) return;
-  const rows = habits.map((h) => habitToDbRow(h, userId));
-  
-  // 1. Primary strategy: composite key (user_id, id)
-  let result = await supabase
-    .from('habits')
-    .upsert(rows, { onConflict: 'user_id,id' });
-
-  // 2. Fallback strategy: legacy single 'id' primary key
-  if (result.error) {
-    console.warn('[Daybit Sync] Composite bulk upsert failed, trying onConflict id:', result.error.message);
-    result = await supabase
-      .from('habits')
-      .upsert(rows, { onConflict: 'id' });
-  }
-
-  if (result.error) {
-    console.error('[Daybit Sync] Bulk save failed:', result.error);
-    throw result.error;
-  }
-};
-
-export const deleteCloudHabit = async (userId: string, habitId: string): Promise<void> => {
-  const { error } = await supabase
-    .from('habits')
-    .delete()
-    .eq('id', habitId)
-    .eq('user_id', userId);
-
-  if (error) {
-    console.error('Error deleting habit from cloud:', error);
-    throw error;
-  }
-};
+export async function sendHabitOperation(accountId: string, entry: QueuedOperation): Promise<'applied' | 'missing'> {
+  const { data, error } = await supabase.rpc('apply_habit_operation', {
+    account_id: accountId,
+    operation_id: entry.id,
+    operation: entry.operation,
+  });
+  if (error) throw error;
+  if (data !== 'applied' && data !== 'missing') throw new Error('Unexpected habit sync response');
+  return data;
+}

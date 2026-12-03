@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { User } from '@supabase/supabase-js';
+import type { HabitProfile } from '../lib/habitProfile';
 import { Sunrise, Sun, Sunset, Moon, LucideIcon } from 'lucide-react';
 
 interface GreetingBannerProps {
-  user: User;
+  user: HabitProfile;
 }
 
 interface Greeting {

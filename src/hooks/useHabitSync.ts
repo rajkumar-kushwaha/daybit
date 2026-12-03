@@ -1,0 +1,186 @@
+import { useEffect, useRef, useState } from 'react';
+import { syncHabits, visibleHabits } from '../lib/habitSync';
+import type { HabitOperation, SyncState } from '../lib/habitSync';
+import { accountSyncStore } from '../lib/habitSyncStore';
+import { fetchCloudHabits, sendHabitOperation, supabase } from '../lib/supabase';
+import type { Habit } from '../types/habit';
+
+type OperationBuilder = (habits: Habit[]) => HabitOperation | undefined;
+type Controller = {
+  accountId: string;
+  change: (update: (state: SyncState) => SyncState) => Promise<boolean>;
+  retry: () => void;
+};
+
+export function useHabitSync(accountId: string | undefined, initialHabits: Habit[], initialOrder: string[]) {
+  const initial = useRef({ habits: initialHabits, order: initialOrder });
+  initial.current = { habits: initialHabits, order: initialOrder };
+  const controller = useRef<Controller>();
+  const [view, setView] = useState<{ accountId: string; state: SyncState }>();
+  const [activity, setActivity] = useState<{
+    accountId: string;
+    syncing: boolean;
+    offline: boolean;
+    error?: string;
+  }>();
+
+  useEffect(() => {
+    if (!accountId) return;
+    const id = accountId;
+    const store = accountSyncStore(id);
+    const channel = typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel('daybit-habit-sync');
+    let stopped = false;
+    let running = false;
+    let requested = false;
+    let failures = 0;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    let storageError = false;
+    const active = () => !stopped;
+    const publish = (state: SyncState) => {
+      if (active()) setView({ accountId: id, state });
+    };
+    const report = (syncing: boolean, error?: string) => {
+      if (active()) setActivity({
+        accountId: id,
+        syncing,
+        offline: !navigator.onLine,
+        error: storageError ? 'A change could not be saved on this device. Check browser storage and try the change again.' : error,
+      });
+    };
+
+    async function run() {
+      if (running || stopped) return;
+      running = true;
+      requested = false;
+      clearTimeout(retryTimer);
+      let failed = false;
+      try {
+        if (!navigator.onLine) {
+          report(false);
+          return;
+        }
+        await ready;
+        if (!active()) return;
+        report(true);
+        await syncHabits(store, {
+          send: (entry) => sendHabitOperation(id, entry),
+          fetch: () => fetchCloudHabits(id),
+        }, active, publish);
+        failures = 0;
+        report(false);
+      } catch {
+        failed = true;
+        report(false, 'Cloud sync is unavailable. Pending changes are saved on this device.');
+        if (active()) {
+          retryTimer = setTimeout(run, Math.min(60_000, 1_000 * 2 ** Math.min(failures++, 6)));
+        }
+      } finally {
+        running = false;
+        if (requested && !failed) void run();
+      }
+    }
+
+    function requestSync() {
+      requested = true;
+      void run();
+    }
+
+    const seed = initial.current;
+    const ready = store.update((state) => state.initialized ? state : {
+      ...state,
+      initialized: true,
+      order: seed.order,
+      pending: [{ id: crypto.randomUUID(), operation: { kind: 'initialize', habits: seed.habits } }, ...state.pending],
+    });
+
+    function onStorageError() {
+      storageError = true;
+      report(false);
+    }
+
+    controller.current = {
+      accountId: id,
+      change: async (update) => {
+        try {
+          await ready;
+          if (!active()) return false;
+          let changed = false;
+          const state = await store.update((current) => {
+            const next = update(current);
+            changed = next !== current;
+            return next;
+          });
+          if (active() && changed) {
+            storageError = false;
+            publish(state);
+            channel?.postMessage(id);
+            requestSync();
+          }
+          return changed;
+        } catch {
+          onStorageError();
+          return false;
+        }
+      },
+      retry: requestSync,
+    };
+
+    void ready.then((state) => {
+      publish(state);
+      requestSync();
+    }).catch(onStorageError);
+
+    if (channel) channel.onmessage = (event) => {
+      if (event.data !== id) return;
+      void store.read().then(publish).catch(onStorageError);
+      requestSync();
+    };
+    const realtime = supabase.channel(`daybit-habits:${id}`)
+      .on('postgres_changes', {
+        event: '*', schema: 'public', table: 'habits', filter: `user_id=eq.${id}`,
+      }, requestSync)
+      .subscribe();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') requestSync();
+    };
+    window.addEventListener('online', requestSync);
+    window.addEventListener('offline', requestSync);
+    window.addEventListener('focus', requestSync);
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      stopped = true;
+      controller.current = undefined;
+      clearTimeout(retryTimer);
+      channel?.close();
+      store.close();
+      void supabase.removeChannel(realtime);
+      window.removeEventListener('online', requestSync);
+      window.removeEventListener('offline', requestSync);
+      window.removeEventListener('focus', requestSync);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [accountId]);
+
+  const state = accountId && view?.accountId === accountId ? view.state : undefined;
+  const status = activity?.accountId === accountId ? activity : undefined;
+  const currentController = () => controller.current?.accountId === accountId ? controller.current : undefined;
+  return {
+    state,
+    habits: state ? visibleHabits(state) : [],
+    syncing: Boolean(status?.syncing),
+    error: status?.error,
+    offline: Boolean(status?.offline),
+    enqueue: (build: OperationBuilder) => currentController()?.change((current) => {
+      const operation = build(visibleHabits(current));
+      return operation ? {
+        ...current,
+        pending: [...current.pending, { id: crypto.randomUUID(), operation }],
+        order: operation.kind === 'create' ? [operation.habit.id, ...current.order] : current.order,
+      } : current;
+    }),
+    reorder: (order: string[]) => currentController()?.change((current) => ({ ...current, order })),
+    dismissMissing: () => currentController()?.change((current) => ({ ...current, missingHabit: false })),
+    retry: () => currentController()?.retry(),
+  };
+}
