@@ -43,6 +43,8 @@ interface HeaderProps {
   onToggleReorderMode?: () => void;
   isReorderMode?: boolean;
   onOpenLanding?: () => void;
+  onOpenFocus: () => void;
+  onOpenExport: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -67,6 +69,8 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleReorderMode,
   isReorderMode = false,
   onOpenLanding,
+  onOpenFocus,
+  onOpenExport,
 }) => {
   const displayName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || '';
 
@@ -165,6 +169,18 @@ export const Header: React.FC<HeaderProps> = ({
                     className="absolute right-0 top-full mt-1.5 w-60 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1 z-50 animate-fade-in divide-y divide-slate-100 dark:divide-slate-800"
                   >
                     <div className="p-1">
+                      {[
+                        { label: 'Focus mode', action: onOpenFocus },
+                        { label: 'Export data', action: onOpenExport },
+                      ].map(({ label, action }) => (
+                        <button
+                          key={label}
+                          type="button"
+                          role="menuitem"
+                          className="w-full rounded-xl px-3 py-2 text-left text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800/70"
+                          onClick={() => { setIsMobileMenuOpen(false); action(); }}
+                        >{label}</button>
+                      ))}
                       {/* Reorder Habits Action */}
                       {onToggleReorderMode && (
                         <button
@@ -448,6 +464,18 @@ export const Header: React.FC<HeaderProps> = ({
                   className="absolute right-0 top-full mt-2 w-64 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1 z-50 animate-fade-in divide-y divide-slate-100 dark:divide-slate-800"
                 >
                   <div className="p-1">
+                    {[
+                      { label: 'Focus mode', action: onOpenFocus },
+                      { label: 'Export data', action: onOpenExport },
+                    ].map(({ label, action }) => (
+                      <button
+                        key={label}
+                        type="button"
+                        role="menuitem"
+                        className="w-full rounded-xl px-3 py-2 text-left text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800/70"
+                        onClick={() => { setIsDesktopMenuOpen(false); action(); }}
+                      >{label}</button>
+                    ))}
                     {/* Reorder Habits Action */}
                     {onToggleReorderMode && (
                       <button

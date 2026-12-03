@@ -33,6 +33,7 @@ interface HabitGridProps {
   selectedCategory: string;
   onSelectCategory: (category: string) => void;
   onOpenAddModal: () => void;
+  focusMode?: boolean;
   initialView?: 'today' | 'grid';
   activeView?: 'today' | 'cards' | 'table' | 'grid';
   onViewChange?: (view: 'today' | 'cards' | 'table' | 'grid') => void;
@@ -60,6 +61,7 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
   selectedCategory,
   onSelectCategory,
   onOpenAddModal,
+  focusMode = false,
   initialView,
   activeView: controlledActiveView,
   onViewChange,
@@ -105,6 +107,7 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
 
   // Resolve current effective view
   const effectiveView: HabitViewMode = (() => {
+    if (focusMode) return 'today';
     if (controlledActiveView) {
       if (controlledActiveView === 'grid') return gridFormat;
       return controlledActiveView;
@@ -251,7 +254,7 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
       {/* ─────────────────────────────────────────────────────────────
           STREAMLINED GRID TOOLBAR (VIEW SWITCHER + CATEGORIES + LOCK)
       ───────────────────────────────────────────────────────────── */}
-      <div className="bg-[var(--daybit-subtle)] border-b border-[var(--daybit-border)] text-xs">
+      {!focusMode && <div className="bg-[var(--daybit-subtle)] border-b border-[var(--daybit-border)] text-xs">
         {/* Desktop Toolbar (>= sm) */}
         <div className="hidden sm:flex items-center justify-between gap-3 px-4 py-2">
           {/* Left: 1-Click View Switcher (Today, Cards, Table) + Inline Category Filters */}
@@ -484,12 +487,13 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
             </div>
           )}
         </div>
-      </div>
+      </div>}
 
       {effectiveView === 'today' ? (
         <TodayHabitList
           {...viewProps}
           todayDay={todayDay}
+          focusMode={focusMode}
           todayMonthAnalytics={todayMonthAnalytics}
           daysInTodayMonth={todayMonthDays.length}
           todayCompletedCount={todayCompletedCount}

@@ -5,10 +5,11 @@ import { Habit, HabitCategory } from './types/habit';
 import { getCalendarDay, getDaysForMonth, getMonthName, localDateKey } from './utils/dateUtils';
 import { calculateHabitStreak, calculateMonthlyAnalytics } from './utils/habitAnalytics';
 import { Header } from './components/Header';
-import { HabitStats } from './components/HabitStats';
+import { TrackerAnalytics } from './components/TrackerAnalytics';
+import { TrackerDialog } from './components/TrackerDialog';
+import { downloadHabitExport } from './utils/habitExport';
 import GreetingBanner from './components/GreetingBanner';
 import { ShieldCheck, Loader2, AlertCircle, X } from 'lucide-react';
-import { HabitAnalyticsCharts } from './components/HabitAnalyticsCharts';
 import { MobileBottomBar } from './components/MobileBottomBar';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import { useTheme } from './hooks/useTheme';
@@ -41,6 +42,7 @@ export default function App() {
   const [mobileTab, setMobileTab] = useState(launchTab ?? 'today');
   const updateReady = usePWAUpdateReady();
   const [applyingUpdate, setApplyingUpdate] = useState(false);
+  const [dialog, setDialog] = useState<'focus' | 'export' | null>(null);
 
   // ── PWA Installation Hook ──
   const {
@@ -197,6 +199,7 @@ export default function App() {
     setIsReorderMode(false);
     setSelectedCategory('all');
     setRecoveryError(false);
+    setDialog(null);
     if (user?.id) {
       setIsAuthModalOpen(false);
     }
@@ -277,6 +280,21 @@ export default function App() {
   };
 
   const monthName = getMonthName(currentDate.getMonth());
+  const analyticsProps = {
+    month: monthName,
+    year: currentDate.getFullYear(),
+    analytics, habits, filteredHabits, today: todayDate,
+  };
+
+  const canExport = !user || Boolean(cloud.state?.revision);
+  const closeTrackerDialog = () => {
+    setDialog(null);
+    requestAnimationFrame(() => {
+      const triggers = document.querySelectorAll<HTMLButtonElement>('button[aria-label="More Options"]');
+      Array.from(triggers).find((button) => button.offsetWidth > 0)?.focus();
+    });
+  };
+
 
   // Show smooth loading state while completing OAuth token exchange
   if (isAuthChecking || !sessionReady) {
@@ -394,6 +412,8 @@ export default function App() {
         onToggleReorderMode={() => setIsReorderMode((prev) => !prev)}
         isReorderMode={isReorderMode}
         onOpenLanding={() => setShowLandingPage(true)}
+        onOpenFocus={() => setDialog('focus')}
+        onOpenExport={() => setDialog('export')}
       />
 
       {/* Main Content Area */}
@@ -476,20 +496,7 @@ export default function App() {
           {/* Stats Tab: High-impact monthly analytics & charts */}
           {mobileTab === 'stats' && (
             <div className="space-y-3.5 animate-fade-in">
-              <div className="flex items-center justify-between px-1">
-                <div className="flex items-center gap-2">
-                  <h2 className="daybit-section-title">Monthly Performance</h2>
-                </div>
-                <span className="shrink-0 text-xs font-medium text-[var(--daybit-muted)]">
-                  {monthName} {currentDate.getFullYear()}
-                </span>
-              </div>
-
-              {/* 4 KPI Cards */}
-              <HabitStats summary={analytics.summary} monthName={monthName} />
-
-              {/* Analytics Line & Bar Charts */}
-              <HabitAnalyticsCharts analytics={analytics} habits={filteredHabits} />
+              <TrackerAnalytics desktop={false} {...analyticsProps} defer={false} />
 
               {/* Sync Status Badge */}
               <div className="bg-white dark:bg-[#0f1422] rounded-xl p-3 border border-slate-200/90 dark:border-slate-800/90 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2 shadow-2xs">
@@ -516,21 +523,7 @@ export default function App() {
             <HabitGrid {...gridProps} initialView={launchTab === 'today' || launchTab === 'grid' ? launchTab : undefined} />
           </Suspense>
 
-          {/* Unified Monthly Analysis & Performance Section */}
-          <div id="analytics-section" className="space-y-4 pt-2">
-            <div className="flex items-center gap-2 px-1">
-              <h2 className="daybit-section-title">Monthly analytics</h2>
-              <span className="shrink-0 text-xs font-medium text-[var(--daybit-muted)]">
-                {monthName}
-              </span>
-            </div>
-
-            {/* 4 Unified KPI Performance Cards */}
-            <HabitStats summary={analytics.summary} monthName={monthName} />
-
-            {/* Analytics Line & Bar Charts */}
-            <HabitAnalyticsCharts analytics={analytics} habits={filteredHabits} defer={launchTab !== 'stats'} />
-          </div>
+          <TrackerAnalytics desktop {...analyticsProps} defer={launchTab !== 'stats'} />
 
           {/* Pro-Tips & Footer Notes */}
           <div className="bg-white dark:bg-slate-900 rounded-xl p-4 border border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-xs transition-colors duration-200">
@@ -556,6 +549,28 @@ export default function App() {
         }}
         onOpenAddModal={openAddModal}
       />
+
+      {dialog === 'focus' && (
+        <TrackerDialog title="Focus mode" onClose={closeTrackerDialog} fullScreen>
+          {syncMessage && <p role="status" className="mb-3 text-sm text-[var(--daybit-muted)]">{syncMessage}</p>}
+          <Suspense fallback={trackerFallback}>
+            <HabitGrid {...gridProps} activeView="today" focusMode isReorderMode={false} />
+          </Suspense>
+        </TrackerDialog>
+      )}
+      {dialog === 'export' && (
+        <TrackerDialog title="Export data" onClose={closeTrackerDialog}>
+          <p className="mb-4 text-sm text-[var(--daybit-muted)]">
+            {canExport
+              ? user ? 'Download the habits and history available for this account on this device.' : 'Download the habits and history from this browser’s guest workspace.'
+              : 'Load your account’s habits before exporting.'}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="daybit-secondary disabled:opacity-50" disabled={!canExport} onClick={() => downloadHabitExport(habits, 'csv', todayDay.dateStr)}>Download CSV</button>
+            <button type="button" className="daybit-secondary disabled:opacity-50" disabled={!canExport} onClick={() => downloadHabitExport(habits, 'json', todayDay.dateStr)}>Download JSON</button>
+          </div>
+        </TrackerDialog>
+      )}
 
       <Suspense fallback={null}>
         {/* Modal for Creating New Habit */}

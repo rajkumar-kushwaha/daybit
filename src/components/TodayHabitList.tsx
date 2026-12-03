@@ -6,6 +6,7 @@ import { HabitReorderBanner, HabitReorderHandle } from './HabitReorderControls';
 import type { HabitViewProps } from './habitViewProps';
 
 interface Props extends HabitViewProps {
+  focusMode?: boolean;
   todayDay: CalendarDay;
   todayMonthAnalytics: MonthlyAnalytics;
   daysInTodayMonth: number;
@@ -28,6 +29,7 @@ export function TodayHabitList({
   onDeleteHabit,
   onOpenAddModal,
   todayDay,
+  focusMode = false,
   todayMonthAnalytics,
   daysInTodayMonth,
   todayCompletedCount,
@@ -66,13 +68,13 @@ export function TodayHabitList({
               <p className="text-xs text-slate-500 dark:text-slate-400 mb-5 max-w-[220px] mx-auto leading-relaxed">
                 Add your first habit and start building a streak today!
               </p>
-              <button
+              {!focusMode && <button
                 onClick={onOpenAddModal}
                 className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 active:scale-95 transition-all cursor-pointer shadow-md shadow-emerald-600/25"
               >
                 <Plus className="w-4 h-4" />
                 <span>Add Your First Habit</span>
-              </button>
+              </button>}
             </div>
           ) : (
             <div className="space-y-2.5">
@@ -194,7 +196,7 @@ export function TodayHabitList({
                       )}
 
                       {/* Edit habit action */}
-                      {onEditHabit && (
+                      {!focusMode && onEditHabit && (
                         <button
                           type="button"
                           onClick={(e) => {
@@ -210,7 +212,7 @@ export function TodayHabitList({
                       )}
 
                       {/* Delete habit action */}
-                      <button
+                      {!focusMode && <button
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
@@ -223,7 +225,7 @@ export function TodayHabitList({
                         aria-label="Delete habit"
                       >
                         <Trash2 className="w-4 h-4" />
-                      </button>
+                      </button>}
                     </div>
                   </div>
                 );

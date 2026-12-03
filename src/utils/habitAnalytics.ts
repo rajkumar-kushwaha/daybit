@@ -56,11 +56,13 @@ export interface MonthlyAnalytics {
   summary: MonthSummary;
   daily: DailyAnalytics[];
   completedByHabit: Map<string, number>;
+  eligibleByHabit: Map<string, number>;
 }
 
 export function calculateMonthlyAnalytics(days: CalendarDay[], habits: Habit[]): MonthlyAnalytics {
   const tracked = habits.map((habit) => ({ habit, start: creationDay(habit.createdAt) }));
   const completedByHabit = new Map<string, number>();
+  const eligibleByHabit = new Map<string, number>();
   let totalLogged = 0;
   let totalPossible = 0;
   let perfectDaysCount = 0;
@@ -74,6 +76,7 @@ export function calculateMonthlyAnalytics(days: CalendarDay[], habits: Habit[]):
       for (const { habit, start } of tracked) {
         if (start && day.dateStr < start) continue;
         eligible++;
+        eligibleByHabit.set(habit.id, (eligibleByHabit.get(habit.id) ?? 0) + 1);
         const checked = habit.completions[day.dateStr] === true ? 1 : 0;
         completedByHabit.set(habit.id, (completedByHabit.get(habit.id) ?? 0) + checked);
         count += checked;
@@ -100,6 +103,7 @@ export function calculateMonthlyAnalytics(days: CalendarDay[], habits: Habit[]):
   return {
     daily,
     completedByHabit,
+    eligibleByHabit,
     summary: {
       totalLogged,
       totalPossible,
