@@ -1,6 +1,12 @@
 import { emptySyncState } from './habitSync.ts';
 import type { SyncState, SyncStore } from './habitSync.ts';
 
+const pendingWrites = new Set<Promise<SyncState>>();
+
+export async function waitForHabitWrites(): Promise<void> {
+  while (pendingWrites.size) await Promise.allSettled(pendingWrites);
+}
+
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open('daybit-habit-sync', 1);
@@ -35,5 +41,13 @@ export function accountSyncStore(accountId: string): SyncStore & { close: () => 
       };
     });
   }
-  return { read: () => transact(), update: transact, close: () => void database.then((db) => db.close(), () => {}) };
+  function update(change: (state: SyncState) => SyncState) {
+    const write = transact(change);
+    pendingWrites.add(write);
+    const finish = () => pendingWrites.delete(write);
+    void write.then(finish, finish);
+    return write;
+  }
+
+  return { read: () => transact(), update, close: () => void database.then((db) => db.close(), () => {}) };
 }

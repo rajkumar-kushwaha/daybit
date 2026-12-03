@@ -1,37 +1,52 @@
-// Register Daybit Service Worker for PWA functionality
-export function registerServiceWorker() {
-  if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-    const register = () => {
-      const swUrl = '/sw.js';
+import { useSyncExternalStore } from 'react';
+import { waitForHabitWrites } from './lib/habitSyncStore';
 
-      navigator.serviceWorker
-        .register(swUrl)
-        .then((registration) => {
-          registration.onupdatefound = () => {
-            const installingWorker = registration.installing;
-            if (installingWorker == null) {
-              return;
-            }
-            installingWorker.onstatechange = () => {
-              if (installingWorker.state === 'installed') {
-                if (navigator.serviceWorker.controller) {
-                  console.log('[Daybit PWA] New content is available; please refresh.');
-                } else {
-                  console.log('[Daybit PWA] Content is cached for offline use.');
-                }
-              }
-            };
-          };
-        })
-        .catch((error) => {
-          console.warn('[Daybit PWA] Service worker registration failed:', error);
-        });
-    };
+let registration: ServiceWorkerRegistration | undefined;
+let updateReady = false;
+const listeners = new Set<() => void>();
 
-    if (document.readyState === 'complete') {
-      register();
-    } else {
-      window.addEventListener('load', register);
-    }
+function notifyUpdate() {
+  updateReady = true;
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+export function usePWAUpdateReady() {
+  return useSyncExternalStore(subscribe, () => updateReady);
+}
+
+export async function applyPWAUpdate() {
+  await waitForHabitWrites();
+  const waiting = registration?.waiting;
+  if (!waiting) {
+    window.location.reload();
+    return;
   }
+  navigator.serviceWorker.addEventListener('controllerchange', async () => {
+    await waitForHabitWrites();
+    window.location.reload();
+  }, { once: true });
+  waiting.postMessage({ type: 'SKIP_WAITING' });
+}
+
+export function registerServiceWorker() {
+  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+
+  void navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((registered) => {
+    registration = registered;
+    if (registered.waiting) notifyUpdate();
+    const watch = (worker: ServiceWorker | null) => {
+      worker?.addEventListener('statechange', () => {
+        if (worker.state === 'installed' && navigator.serviceWorker.controller) notifyUpdate();
+      });
+    };
+    watch(registered.installing);
+    registered.addEventListener('updatefound', () => watch(registered.installing));
+    // Long-lived installed sessions can discover releases without reloading.
+    window.addEventListener('focus', () => { void registered.update().catch(() => {}); });
+  }).catch((error) => console.warn('[Daybit PWA] Service worker registration failed:', error));
 }

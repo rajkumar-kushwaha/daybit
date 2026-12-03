@@ -1,3 +1,5 @@
+import { shortcutPath, shortcutTab } from './lib/appShortcuts';
+import { applyPWAUpdate, usePWAUpdateReady } from './serviceWorkerRegistration';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Habit, HabitCategory } from './types/habit';
 import { getCalendarDay, getDaysForMonth, getMonthName, localDateKey } from './utils/dateUtils';
@@ -38,7 +40,10 @@ export default function App() {
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [signOutNotice, setSignOutNotice] = useState<string>();
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const [mobileTab, setMobileTab] = useState<'today' | 'grid' | 'stats'>('today');
+  const [launchTab] = useState(() => shortcutTab(window.location.search));
+  const [mobileTab, setMobileTab] = useState(launchTab ?? 'today');
+  const updateReady = usePWAUpdateReady();
+  const [applyingUpdate, setApplyingUpdate] = useState(false);
 
   // ── PWA Installation Hook ──
   const {
@@ -224,9 +229,16 @@ export default function App() {
     }
     // Clean ?setup=true from URL if present
     if (typeof window !== 'undefined' && window.location.search.includes('setup=')) {
-      window.history.replaceState({}, document.title, window.location.pathname);
+      window.history.replaceState({}, document.title, shortcutPath(window.location.pathname, window.location.search));
     }
   }, []);
+
+  useEffect(() => {
+    if (launchTab !== 'stats' || showLandingPage || !isSetupComplete || !sessionReady || isAuthChecking) return;
+    if (window.matchMedia('(min-width: 640px)').matches) {
+      document.getElementById('analytics-section')?.scrollIntoView();
+    }
+  }, [launchTab, showLandingPage, isSetupComplete, sessionReady, isAuthChecking]);
 
   // Subscribe to Supabase auth changes and handle OAuth return
   useEffect(() => {
@@ -244,7 +256,7 @@ export default function App() {
         console.error('OAuth return error:', errorDesc);
         setAuthBannerError(errorDesc);
         // Clean URL so the error param is not stuck on subsequent reloads
-        window.history.replaceState({}, document.title, window.location.pathname);
+        window.history.replaceState({}, document.title, shortcutPath(window.location.pathname, window.location.search));
         setIsAuthChecking(false);
       }
     }
@@ -269,7 +281,7 @@ export default function App() {
       }
 
       if (event === 'SIGNED_IN' && (window.location.hash || window.location.search.includes('code='))) {
-        window.history.replaceState({}, document.title, window.location.pathname);
+        window.history.replaceState({}, document.title, shortcutPath(window.location.pathname, window.location.search));
       }
     });
 
@@ -459,7 +471,7 @@ export default function App() {
               const url = new URL(window.location.href);
               url.searchParams.delete('intro');
               url.searchParams.delete('landing');
-              window.history.replaceState({}, '', url.pathname);
+              window.history.replaceState({}, '', shortcutPath(url.pathname, url.search));
             }
           }}
           onOpenAuth={() => {
@@ -557,6 +569,15 @@ export default function App() {
                 <button type="button" className="underline" onClick={cloud.dismissMissing}>Dismiss</button>
               </div>
             )}
+          </div>
+        )}
+        {updateReady && (
+          <div role="status" className="rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-700">
+            A DAYBIT update is ready.{' '}
+            <button type="button" className="underline" disabled={applyingUpdate} onClick={() => {
+              setApplyingUpdate(true);
+              applyPWAUpdate();
+            }}>Reload to update</button>
           </div>
         )}
         {!user && signOutNotice && (
@@ -690,6 +711,7 @@ export default function App() {
             habits={filteredHabits}
             days={days}
             {...gridAnalytics}
+            initialView={launchTab === 'today' || launchTab === 'grid' ? launchTab : undefined}
             onToggleHabit={handleToggleHabit}
             onEditHabit={(habit) => setEditingHabit(habit)}
             onDeleteHabit={handleDeleteHabit}

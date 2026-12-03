@@ -41,6 +41,7 @@ interface HabitGridProps {
   selectedCategory: string;
   onSelectCategory: (category: string) => void;
   onOpenAddModal: () => void;
+  initialView?: 'today' | 'grid';
   activeView?: 'today' | 'cards' | 'table' | 'grid';
   onViewChange?: (view: 'today' | 'cards' | 'table' | 'grid') => void;
 }
@@ -67,6 +68,7 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
   selectedCategory,
   onSelectCategory,
   onOpenAddModal,
+  initialView,
   activeView: controlledActiveView,
   onViewChange,
 }) => {
@@ -83,6 +85,7 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
 
   // Internal active view: defaults to 'today' on phones (<640px) or saved preference on desktop
   const [internalView, setInternalView] = useState<HabitViewMode>(() => {
+    if (initialView) return initialView === 'grid' ? gridFormat : 'today';
     if (typeof window !== 'undefined' && window.innerWidth < 640) {
       return 'today';
     }
