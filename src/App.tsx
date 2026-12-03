@@ -1,30 +1,32 @@
 import { shortcutPath, shortcutTab } from './lib/appShortcuts';
 import { applyPWAUpdate, usePWAUpdateReady } from './serviceWorkerRegistration';
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
 import { Habit, HabitCategory } from './types/habit';
 import { getCalendarDay, getDaysForMonth, getMonthName, localDateKey } from './utils/dateUtils';
 import { calculateHabitStreak, calculateMonthlyAnalytics } from './utils/habitAnalytics';
 import { Header } from './components/Header';
 import { HabitStats } from './components/HabitStats';
-import { HabitGrid } from './components/HabitGrid';
-import { AddHabitModal } from './components/AddHabitModal';
-import { EditHabitModal } from './components/EditHabitModal';
-import { AuthModal } from './components/AuthModal';
 import GreetingBanner from './components/GreetingBanner';
 import { Sparkles, FileSpreadsheet, ShieldCheck, Loader2, AlertCircle, X } from 'lucide-react';
-import HabitChart from './components/HabitChart';
-import { SetupScreen } from './components/SetupScreen';
-import { LandingPage } from './components/LandingPage';
+import { HabitAnalyticsCharts } from './components/HabitAnalyticsCharts';
 import { MobileBottomBar } from './components/MobileBottomBar';
-import { PWAInstallModal } from './components/PWAInstallModal';
 import { usePWAInstall } from './hooks/usePWAInstall';
-import { readOfflineHabitProfile, saveHabitProfile } from './lib/habitProfile';
-import type { HabitProfile } from './lib/habitProfile';
 import { useTheme } from './hooks/useTheme';
-import { supabase, signOut } from './lib/supabase';
-import { applyOperation } from './lib/habitSync';
-import { downloadLegacyBackup, GUEST_STORAGE_KEY, LEGACY_STORAGE_KEYS, readGuestWorkspace } from './lib/guestHabits';
-import { useHabitSync } from './hooks/useHabitSync';
+import { downloadLegacyBackup, GUEST_STORAGE_KEY, LEGACY_STORAGE_KEYS } from './lib/guestHabits';
+import { useHabitWorkspace } from './hooks/useHabitWorkspace';
+
+import { useDesktopLayout } from './hooks/useDesktopLayout';
+
+const HabitGrid = lazy(() => import('./components/HabitGrid').then((module) => ({ default: module.HabitGrid })));
+const AddHabitModal = lazy(() => import('./components/AddHabitModal').then((module) => ({ default: module.AddHabitModal })));
+const EditHabitModal = lazy(() => import('./components/EditHabitModal').then((module) => ({ default: module.EditHabitModal })));
+const AuthModal = lazy(() => import('./components/AuthModal').then((module) => ({ default: module.AuthModal })));
+const SetupScreen = lazy(() => import('./components/SetupScreen').then((module) => ({ default: module.SetupScreen })));
+const LandingPage = lazy(() => import('./components/LandingPage').then((module) => ({ default: module.LandingPage })));
+const PWAInstallModal = lazy(() => import('./components/PWAInstallModal').then((module) => ({ default: module.PWAInstallModal })));
+
+const trackerFallback = <div className="min-h-48" role="status">Loading tracker…</div>;
+const pageFallback = <div className="p-6 text-center" role="status">Loading DAYBIT…</div>;
 
 const SETUP_STORAGE_KEY = 'daybit_setup_complete_v1';
 const LANDING_SEEN_KEY = 'daybit_landing_seen_v1';
@@ -33,14 +35,9 @@ export default function App() {
   // ── Theme State ──
   const { theme, toggleTheme } = useTheme();
 
-  // ── Authentication & Cloud Sync States ──
-  const [user, setUser] = useState<HabitProfile | null>(null);
-  const [sessionReady, setSessionReady] = useState(false);
-  const [recoveryError, setRecoveryError] = useState(false);
-  const [isSigningOut, setIsSigningOut] = useState(false);
-  const [signOutNotice, setSignOutNotice] = useState<string>();
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [launchTab] = useState(() => shortcutTab(window.location.search));
+  const desktop = useDesktopLayout();
   const [mobileTab, setMobileTab] = useState(launchTab ?? 'today');
   const updateReady = usePWAUpdateReady();
   const [applyingUpdate, setApplyingUpdate] = useState(false);
@@ -63,15 +60,6 @@ export default function App() {
       document.title = 'Daybit — Build Better Habits';
     }
   }, [isStandalone]);
-  const [isAuthChecking, setIsAuthChecking] = useState<boolean>(() => {
-    if (typeof window !== 'undefined') {
-      const hasHash = window.location.hash.includes('access_token') || window.location.hash.includes('refresh_token');
-      const hasCode = window.location.search.includes('code=');
-      return hasHash || hasCode;
-    }
-    return false;
-  });
-  const [authBannerError, setAuthBannerError] = useState<string | null>(null);
   const [isSetupComplete, setIsSetupComplete] = useState<boolean>(() => {
     try {
       // Allow testing onboarding by appending ?setup=true, ?fresh=true, or ?onboarding=true to URL
@@ -176,37 +164,32 @@ export default function App() {
     return getDaysForMonth(currentDate.getFullYear(), currentDate.getMonth(), todayDate);
   }, [currentDate, todayDate]);
 
-  const [guest, setGuest] = useState(readGuestWorkspace);
-  const storedGuest = useRef(guest);
-  const cloud = useHabitSync(user?.id);
-  const habits = user ? cloud.habits : guest.habits;
-
   // Category filter state
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [hasOpenedAddModal, setHasOpenedAddModal] = useState(false);
+  const openAddModal = () => {
+    setHasOpenedAddModal(true);
+    setIsAddModalOpen(true);
+  };
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
   const [isReorderMode, setIsReorderMode] = useState(false);
-
-  useEffect(() => {
-    if (guest === storedGuest.current) return;
+  const [recoveryError, setRecoveryError] = useState(false);
+  const onAccountReady = useCallback(() => {
+    setIsSetupComplete(true);
     try {
-      localStorage.setItem(GUEST_STORAGE_KEY, JSON.stringify(guest));
-      storedGuest.current = guest;
+      localStorage.setItem(SETUP_STORAGE_KEY, 'true');
     } catch {
-      setAuthBannerError('Guest changes could not be saved on this browser.');
+      // The session still provides access to the tracker.
     }
-  }, [guest]);
-
-  useEffect(() => {
-    function onGuestStorage(event: StorageEvent) {
-      if (event.key !== GUEST_STORAGE_KEY || event.newValue === null) return;
-      const workspace = readGuestWorkspace();
-      storedGuest.current = workspace;
-      setGuest(workspace);
-    }
-    window.addEventListener('storage', onGuestStorage);
-    return () => window.removeEventListener('storage', onGuestStorage);
   }, []);
+  const {
+    user, sessionReady, isAuthChecking, authBannerError, setAuthBannerError,
+    habits, guest, cloud, syncMessage, canRecoverLegacy, canImportGuest,
+    signOutNotice, setSignOutNotice, handleSignOut, handleGuestImport,
+    handleToggleHabit, handleAddHabit, handleDeleteHabit, handleEditHabit, handleReorderHabits,
+    handleSaveSetupHabits,
+  } = useHabitWorkspace(onAccountReady);
 
   useEffect(() => {
     setEditingHabit(null);
@@ -215,7 +198,6 @@ export default function App() {
     setSelectedCategory('all');
     setRecoveryError(false);
     if (user?.id) {
-      setSignOutNotice(undefined);
       setIsAuthModalOpen(false);
     }
   }, [user?.id]);
@@ -239,54 +221,6 @@ export default function App() {
       document.getElementById('analytics-section')?.scrollIntoView();
     }
   }, [launchTab, showLandingPage, isSetupComplete, sessionReady, isAuthChecking]);
-
-  // Subscribe to Supabase auth changes and handle OAuth return
-  useEffect(() => {
-    // Check for error parameters in URL (from OAuth cancellation or misconfiguration)
-    if (typeof window !== 'undefined') {
-      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-      const queryParams = new URLSearchParams(window.location.search);
-      const errorDesc =
-        hashParams.get('error_description') ||
-        queryParams.get('error_description') ||
-        hashParams.get('error') ||
-        queryParams.get('error');
-
-      if (errorDesc) {
-        console.error('OAuth return error:', errorDesc);
-        setAuthBannerError(errorDesc);
-        // Clean URL so the error param is not stuck on subsequent reloads
-        window.history.replaceState({}, document.title, shortcutPath(window.location.pathname, window.location.search));
-        setIsAuthChecking(false);
-      }
-    }
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      setSessionReady(true);
-      setIsAuthChecking(false);
-      const offlineProfile = event === 'INITIAL_SESSION' && !navigator.onLine
-        ? readOfflineHabitProfile()
-        : null;
-      const currentUser = session?.user ?? offlineProfile;
-      if (session?.user) saveHabitProfile(session.user);
-      else if (event === 'SIGNED_OUT') saveHabitProfile(null);
-      setUser(currentUser);
-      if (currentUser) {
-        setIsSetupComplete(true);
-        try {
-          localStorage.setItem(SETUP_STORAGE_KEY, 'true');
-        } catch {
-          // The session still provides access to the tracker.
-        }
-      }
-
-      if (event === 'SIGNED_IN' && (window.location.hash || window.location.search.includes('code='))) {
-        window.history.replaceState({}, document.title, shortcutPath(window.location.pathname, window.location.search));
-      }
-    });
-
-    return () => subscription.unsubscribe();
-  }, []);
 
   // Categories list derived from habits
   const categories = useMemo(() => {
@@ -317,99 +251,18 @@ export default function App() {
     [filteredHabits, todayDate],
   );
   const bestStreak = Math.max(0, ...Array.from(streaks.values(), ({ longest }) => longest));
-  const gridAnalytics = { analytics, todayDay, todayMonthAnalytics, todayMonthDays, streaks };
-
-  // Handlers
-  const handleToggleHabit = async (habitId: string, dateStr: string): Promise<boolean> => {
-    function build(list: Habit[]) {
-      const habit = list.find((item) => item.id === habitId);
-      return habit ? {
-        kind: 'checkin' as const,
-        habitId,
-        date: dateStr,
-        completed: !habit.completions[dateStr],
-      } : undefined;
-    }
-
-    if (user) return (await cloud.enqueue(build)) ?? false;
-    setGuest((current) => {
-      const operation = build(current.habits);
-      return operation ? { ...current, habits: applyOperation(current.habits, operation) } : current;
-    });
-    return true;
-  };
-
-  const handleAddHabit = (newHabitData: Omit<Habit, 'id' | 'createdAt' | 'completions'>) => {
-    const operation = {
-      kind: 'create' as const,
-      habit: {
-        ...newHabitData,
-        id: `habit_${Date.now()}_${Math.random().toString(36).slice(2)}`,
-        createdAt: new Date().toISOString(),
-      },
-    };
-    if (user) cloud.enqueue(() => operation);
-    else setGuest((current) => ({ ...current, habits: applyOperation(current.habits, operation) }));
-  };
-
-  const handleDeleteHabit = (habitId: string) => {
-    const operation = { kind: 'delete' as const, habitId };
-    if (user) cloud.enqueue(() => operation);
-    else setGuest((current) => ({ ...current, habits: applyOperation(current.habits, operation) }));
-  };
-
-  const handleEditHabit = ({ completions: _completions, ...habit }: Habit) => {
-    const operation = { kind: 'edit' as const, habitId: habit.id, habit };
-    if (user) cloud.enqueue(() => operation);
-    else setGuest((current) => ({ ...current, habits: applyOperation(current.habits, operation) }));
-  };
-
-  const handleReorderHabits = (reorderedHabits: Habit[]) => {
-    if (selectedCategory !== 'all') {
-      let index = 0;
-      reorderedHabits = habits.map((habit) =>
-        habit.category === selectedCategory ? reorderedHabits[index++] : habit,
-      );
-    }
-    const order = reorderedHabits.map((habit) => habit.id);
-    if (user) cloud.reorder(order);
-    else setGuest((current) => {
-      const positions = new Map(order.map((id, index) => [id, index]));
-      return {
-        ...current,
-        habits: [...current.habits].sort(
-          (a, b) => (positions.get(a.id) ?? Infinity) - (positions.get(b.id) ?? Infinity),
-        ),
-      };
-    });
-  };
-
-  const pending = cloud.state?.pending.some((entry) => entry.operation.kind !== 'initialize');
-
-  const handleSignOut = async () => {
-    if (isSigningOut) return;
-    if (pending && !window.confirm('Sign out of this browser? Unsynced changes will stay here and resume syncing when you sign back into this account.')) return;
-
-    setIsSigningOut(true);
-    try {
-      await signOut();
-      saveHabitProfile(null);
-      setUser(null);
-      setSignOutNotice('Signed out of this browser. You are now in your guest workspace.');
-    } catch {
-      setAuthBannerError('Could not sign out. Reconnect and try again.');
-    } finally {
-      setIsSigningOut(false);
-    }
-  };
-
-  const handleGuestImport = async () => {
-    if (!user || guest.habits.length === 0) return;
-    const account = user.email || user.user_metadata?.full_name || 'this account';
-    const message = guest.legacySource
-      ? `Copy these older habits to ${account}? Continue only if the habits belong to you. Existing account habits will be kept.`
-      : `Copy your guest habits and check-ins to ${account}? Existing account habits and the guest copy will be kept.`;
-    if (window.confirm(message)) await cloud.importGuest(guest.habits);
+  const gridProps = {
+    habits: filteredHabits, days, analytics, todayDay, todayMonthAnalytics, todayMonthDays, streaks,
+    onToggleHabit: handleToggleHabit,
+    onEditHabit: setEditingHabit,
+    onDeleteHabit: handleDeleteHabit,
+    onReorderHabits: handleReorderHabits,
+    isReorderMode,
+    onExitReorderMode: () => setIsReorderMode(false),
+    categories,
+    selectedCategory,
+    onSelectCategory: setSelectedCategory,
+    onOpenAddModal: openAddModal,
   };
 
   const handlePrevMonth = () => {
@@ -425,16 +278,6 @@ export default function App() {
   };
 
   const monthName = getMonthName(currentDate.getMonth());
-
-  const handleSaveSetupHabits = (newHabits: Habit[]) => {
-    setGuest((current) => ({ ...current, habits: newHabits }));
-  };
-
-  const syncMessage = cloud.error ?? (pending && !cloud.syncing
-    ? 'Changes are saved on this device and will sync when connected.'
-    : cloud.offline ? 'Offline. Showing habits saved on this device.' : undefined);
-  const canRecoverLegacy = guest.legacySource;
-  const canImportGuest = Boolean(user && cloud.state && guest.habits.length && !cloud.state.guestImportRequested);
 
   // Show smooth loading state while completing OAuth token exchange
   if (isAuthChecking || !sessionReady) {
@@ -457,7 +300,7 @@ export default function App() {
     const alreadySetup = isSetupComplete || !!user;
 
     return (
-      <>
+      <Suspense fallback={pageFallback}>
         <LandingPage
           onStartApp={() => {
             localStorage.setItem(LANDING_SEEN_KEY, 'true');
@@ -486,25 +329,27 @@ export default function App() {
           }
         />
         {/* Auth Modal if triggered directly from landing page */}
-        <AuthModal
+        {isAuthModalOpen && <AuthModal
           isOpen={isAuthModalOpen}
           onClose={() => setIsAuthModalOpen(false)}
-        />
-      </>
+        />}
+      </Suspense>
     );
   }
 
   // Show Setup / Onboarding screen strictly for first-time users
   if (!isSetupComplete && !user) {
     return (
-      <SetupScreen
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        currentHabits={habits}
-        onSaveHabits={handleSaveSetupHabits}
-        onComplete={handleSetupComplete}
-        initialError={authBannerError}
-      />
+      <Suspense fallback={pageFallback}>
+        <SetupScreen
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          currentHabits={habits}
+          onSaveHabits={handleSaveSetupHabits}
+          onComplete={handleSetupComplete}
+          initialError={authBannerError}
+        />
+      </Suspense>
     );
   }
 
@@ -535,7 +380,7 @@ export default function App() {
         onNextMonth={handleNextMonth}
         onJumpToCurrentMonth={handleJumpToCurrentMonth}
         daysCount={days.length}
-        onOpenAddModal={() => setIsAddModalOpen(true)}
+        onOpenAddModal={openAddModal}
         bestStreak={bestStreak}
         user={user}
         isSyncing={cloud.syncing}
@@ -614,51 +459,18 @@ export default function App() {
         {/* ─────────────────────────────────────────────────────────────
             MOBILE-ONLY DEDICATED VIEW (Uncluttered, fast, tab-specific)
         ───────────────────────────────────────────────────────────── */}
-        <div className="sm:hidden space-y-3.5">
-          {/* Today Tab: The focused daily ritual */}
-          {mobileTab === 'today' && (
+        {!desktop && <div className="sm:hidden space-y-3.5">
+          {mobileTab !== 'stats' && (
             <div className="space-y-3 animate-fade-in">
-              {user && <GreetingBanner user={user} />}
-              <HabitGrid
-                habits={filteredHabits}
-                days={days}
-                {...gridAnalytics}
-                onToggleHabit={handleToggleHabit}
-                onEditHabit={(habit) => setEditingHabit(habit)}
-                onDeleteHabit={handleDeleteHabit}
-                onReorderHabits={handleReorderHabits}
-                isReorderMode={isReorderMode}
-                onExitReorderMode={() => setIsReorderMode(false)}
-                categories={categories}
-                selectedCategory={selectedCategory}
-                onSelectCategory={setSelectedCategory}
-                onOpenAddModal={() => setIsAddModalOpen(true)}
-                activeView="today"
-                onViewChange={(view) => setMobileTab(view === 'today' ? 'today' : 'grid')}
-              />
-            </div>
-          )}
-
-          {/* Grid / Month Tab: The monthly streak matrix & spreadsheet */}
-          {mobileTab === 'grid' && (
-            <div className="space-y-3 animate-fade-in">
-              <HabitGrid
-                habits={filteredHabits}
-                days={days}
-                {...gridAnalytics}
-                onToggleHabit={handleToggleHabit}
-                onEditHabit={(habit) => setEditingHabit(habit)}
-                onDeleteHabit={handleDeleteHabit}
-                onReorderHabits={handleReorderHabits}
-                isReorderMode={isReorderMode}
-                onExitReorderMode={() => setIsReorderMode(false)}
-                categories={categories}
-                selectedCategory={selectedCategory}
-                onSelectCategory={setSelectedCategory}
-                onOpenAddModal={() => setIsAddModalOpen(true)}
-                activeView="grid"
-                onViewChange={(view) => setMobileTab(view === 'today' ? 'today' : 'grid')}
-              />
+              {mobileTab === 'today' && user && <GreetingBanner user={user} />}
+              <Suspense fallback={trackerFallback}>
+                <HabitGrid
+                  {...gridProps}
+                  key={mobileTab}
+                  activeView={mobileTab}
+                  onViewChange={(view) => setMobileTab(view === 'today' ? 'today' : 'grid')}
+                />
+              </Suspense>
             </div>
           )}
 
@@ -681,7 +493,7 @@ export default function App() {
               <HabitStats summary={analytics.summary} monthName={monthName} />
 
               {/* Analytics Line & Bar Charts */}
-              <HabitChart analytics={analytics} habits={filteredHabits} />
+              <HabitAnalyticsCharts analytics={analytics} habits={filteredHabits} />
 
               {/* Sync Status Badge */}
               <div className="bg-white dark:bg-[#0f1422] rounded-xl p-3 border border-slate-200/90 dark:border-slate-800/90 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2 shadow-2xs">
@@ -697,32 +509,19 @@ export default function App() {
               </div>
             </div>
           )}
-        </div>
+        </div>}
 
         {/* ─────────────────────────────────────────────────────────────
             DESKTOP FULL DASHBOARD (>= sm: rich spreadsheet + stats)
         ───────────────────────────────────────────────────────────── */}
-        <div className="hidden sm:block space-y-5">
+        {desktop && <div className="hidden sm:block space-y-5">
           {/* Personalized Greeting Banner — only shown when logged in */}
           {user && <GreetingBanner user={user} />}
 
           {/* Interactive Spreadsheet Habit Grid (Centerpiece / Main action) */}
-          <HabitGrid
-            habits={filteredHabits}
-            days={days}
-            {...gridAnalytics}
-            initialView={launchTab === 'today' || launchTab === 'grid' ? launchTab : undefined}
-            onToggleHabit={handleToggleHabit}
-            onEditHabit={(habit) => setEditingHabit(habit)}
-            onDeleteHabit={handleDeleteHabit}
-            onReorderHabits={handleReorderHabits}
-            isReorderMode={isReorderMode}
-            onExitReorderMode={() => setIsReorderMode(false)}
-            categories={categories}
-            selectedCategory={selectedCategory}
-            onSelectCategory={setSelectedCategory}
-            onOpenAddModal={() => setIsAddModalOpen(true)}
-          />
+          <Suspense fallback={trackerFallback}>
+            <HabitGrid {...gridProps} initialView={launchTab === 'today' || launchTab === 'grid' ? launchTab : undefined} />
+          </Suspense>
 
           {/* Unified Monthly Analysis & Performance Section */}
           <div id="analytics-section" className="space-y-4 pt-2">
@@ -740,7 +539,7 @@ export default function App() {
             <HabitStats summary={analytics.summary} monthName={monthName} />
 
             {/* Analytics Line & Bar Charts */}
-            <HabitChart analytics={analytics} habits={filteredHabits} />
+            <HabitAnalyticsCharts analytics={analytics} habits={filteredHabits} defer={launchTab !== 'stats'} />
           </div>
 
           {/* Pro-Tips & Footer Notes */}
@@ -766,7 +565,7 @@ export default function App() {
               </span>
             </div>
           </div>
-        </div>
+        </div>}
       </main>
 
       {/* Native Mobile Bottom Navigation Bar (Thumb-friendly on phone) */}
@@ -776,43 +575,45 @@ export default function App() {
           setMobileTab(tab);
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
-        onOpenAddModal={() => setIsAddModalOpen(true)}
+        onOpenAddModal={openAddModal}
         todayCompletedCount={todayProgress.count}
         totalHabitsCount={todayProgress.eligible}
       />
 
-      {/* Modal for Creating New Habit */}
-      <AddHabitModal
-        isOpen={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
-        onAddHabit={handleAddHabit}
-        daysInMonth={days.length}
-      />
+      <Suspense fallback={null}>
+        {/* Modal for Creating New Habit */}
+        {hasOpenedAddModal && <AddHabitModal
+          isOpen={isAddModalOpen}
+          onClose={() => setIsAddModalOpen(false)}
+          onAddHabit={handleAddHabit}
+          daysInMonth={days.length}
+        />}
 
-      {/* Modal for Editing Existing Habit */}
-      <EditHabitModal
-        isOpen={Boolean(editingHabit)}
-        habit={editingHabit}
-        onClose={() => setEditingHabit(null)}
-        onSaveHabit={handleEditHabit}
-        daysInMonth={days.length}
-      />
+        {/* Modal for Editing Existing Habit */}
+        {editingHabit && <EditHabitModal
+          isOpen={Boolean(editingHabit)}
+          habit={editingHabit}
+          onClose={() => setEditingHabit(null)}
+          onSaveHabit={handleEditHabit}
+          daysInMonth={days.length}
+        />}
 
-      {/* Modal for User Sign In / Sign Up */}
-      <AuthModal
-        isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
-        onAuthSuccess={() => setIsAuthModalOpen(false)}
-      />
+        {/* Modal for User Sign In / Sign Up */}
+        {isAuthModalOpen && <AuthModal
+          isOpen={isAuthModalOpen}
+          onClose={() => setIsAuthModalOpen(false)}
+          onAuthSuccess={() => setIsAuthModalOpen(false)}
+        />}
 
-      {/* Modal for Installing App / Home Screen Guidance (PWA) */}
-      <PWAInstallModal
-        isOpen={isIOSModalOpen}
-        onClose={() => setIsIOSModalOpen(false)}
-        isIOS={isIOS}
-        onInstall={promptInstall}
-        canDirectInstall={canDirectInstall}
-      />
+        {/* Modal for Installing App / Home Screen Guidance (PWA) */}
+        {isIOSModalOpen && <PWAInstallModal
+          isOpen={isIOSModalOpen}
+          onClose={() => setIsIOSModalOpen(false)}
+          isIOS={isIOS}
+          onInstall={promptInstall}
+          canDirectInstall={canDirectInstall}
+        />}
+      </Suspense>
     </div>
   );
 }

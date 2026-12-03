@@ -1,4 +1,4 @@
-import { createClient, User } from '@supabase/supabase-js';
+import { createClient } from '@supabase/supabase-js';
 import { Habit } from '../types/habit';
 import type { QueuedOperation } from './habitSync';
 
@@ -38,35 +38,12 @@ export const signInWithGoogle = async () => {
   return data;
 };
 
-export const signInWithEmail = async (email: string, password: string) => {
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email,
-    password,
-  });
-  if (error) throw error;
-  return data;
-};
-
-export const signUpWithEmail = async (email: string, password: string) => {
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-  });
-  if (error) throw error;
-  return data;
-};
-
 export const signOut = async () => {
   const { error } = await supabase.auth.signOut({ scope: 'local' });
   if (!error) return;
   // Auth can clear the browser session even when server revocation fails.
   const current = await supabase.auth.getSession();
   if (current.error || current.data.session) throw error;
-};
-
-export const getCurrentUser = async (): Promise<User | null> => {
-  const { data: { user } } = await supabase.auth.getUser();
-  return user;
 };
 
 // ── Cloud Database Sync Helpers ─────────────────────────────────────────────

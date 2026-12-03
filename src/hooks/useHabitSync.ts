@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { queueGuestImport, syncHabits, visibleHabits } from '../lib/habitSync';
 import type { HabitOperation, SyncState } from '../lib/habitSync';
 import { accountSyncStore } from '../lib/habitSyncStore';
-import { fetchCloudHabits, sendHabitOperation, supabase } from '../lib/supabase';
+import { mergeHabitOrder } from '../utils/habitOrder';
 import type { Habit } from '../types/habit';
 
 type OperationBuilder = (habits: Habit[]) => HabitOperation | undefined;
@@ -58,6 +58,7 @@ export function useHabitSync(accountId: string | undefined) {
           return;
         }
         await ready;
+        const { fetchCloudHabits, sendHabitOperation } = await import('../lib/supabase');
         if (!active()) return;
         report(true);
         await syncHabits(store, {
@@ -131,11 +132,18 @@ export function useHabitSync(accountId: string | undefined) {
       void store.read().then(publish).catch(onStorageError);
       requestSync();
     };
-    const realtime = supabase.channel(`daybit-habits:${id}`)
-      .on('postgres_changes', {
-        event: '*', schema: 'public', table: 'habits', filter: `user_id=eq.${id}`,
-      }, requestSync)
-      .subscribe();
+    let unsubscribeRealtime: (() => void) | undefined;
+    void import('../lib/supabase').then(({ supabase }) => {
+      if (!active()) return;
+      const realtime = supabase.channel(`daybit-habits:${id}`)
+        .on('postgres_changes', {
+          event: '*', schema: 'public', table: 'habits', filter: `user_id=eq.${id}`,
+        }, requestSync)
+        .subscribe();
+      unsubscribeRealtime = () => { void supabase.removeChannel(realtime); };
+    }).catch(() => {
+      // Focus and online events still drive synchronization without Realtime.
+    });
     const onVisible = () => {
       if (document.visibilityState === 'visible') requestSync();
     };
@@ -150,7 +158,7 @@ export function useHabitSync(accountId: string | undefined) {
       clearTimeout(retryTimer);
       channel?.close();
       store.close();
-      void supabase.removeChannel(realtime);
+      unsubscribeRealtime?.();
       window.removeEventListener('online', requestSync);
       window.removeEventListener('offline', requestSync);
       window.removeEventListener('focus', requestSync);
@@ -161,9 +169,10 @@ export function useHabitSync(accountId: string | undefined) {
   const state = accountId && view?.accountId === accountId ? view.state : undefined;
   const status = activity?.accountId === accountId ? activity : undefined;
   const currentController = () => controller.current?.accountId === accountId ? controller.current : undefined;
+  const habits = useMemo(() => state ? visibleHabits(state) : [], [state]);
   return {
     state,
-    habits: state ? visibleHabits(state) : [],
+    habits,
     syncing: Boolean(status?.syncing),
     error: status?.error,
     offline: Boolean(status?.offline),
@@ -178,7 +187,9 @@ export function useHabitSync(accountId: string | undefined) {
     importGuest: (habits: Habit[]) => currentController()?.change((current) =>
       queueGuestImport(current, habits, crypto.randomUUID()),
     ),
-    reorder: (order: string[]) => currentController()?.change((current) => ({ ...current, order })),
+    reorder: (ids: string[]) => currentController()?.change((current) => ({
+      ...current, order: mergeHabitOrder(visibleHabits(current), ids),
+    })),
     dismissMissing: () => currentController()?.change((current) => ({ ...current, missingHabit: false })),
     retry: () => currentController()?.retry(),
   };

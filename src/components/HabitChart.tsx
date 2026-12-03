@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo } from 'react';
 import {
   LineChart,
   Line,
@@ -14,6 +14,8 @@ import {
 import type { Habit } from '../types/habit';
 import type { MonthlyAnalytics } from '../utils/habitAnalytics';
 import { TrendingUp, BarChart2 } from 'lucide-react';
+
+import { useDesktopLayout } from '../hooks/useDesktopLayout';
 
 interface HabitChartProps {
   analytics: MonthlyAnalytics;
@@ -44,15 +46,7 @@ const CATEGORY_COLORS: Record<string, string> = {
 };
 
 const HabitChart: React.FC<HabitChartProps> = ({ analytics, habits }) => {
-  // Track screen width for responsive recharts dimensions
-  const [isMobile, setIsMobile] = useState(false);
-
-  useEffect(() => {
-    const checkMobile = () => setIsMobile(window.innerWidth < 640);
-    checkMobile();
-    window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
-  }, []);
+  const isMobile = !useDesktopLayout();
 
   const habitBarData = useMemo(() =>
     habits.filter((habit) => analytics.completedByHabit.has(habit.id)).map((habit) => ({
