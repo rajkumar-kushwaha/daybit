@@ -7,6 +7,9 @@ import { calculateHabitStreak, calculateMonthlyAnalytics } from './utils/habitAn
 import { Header } from './components/Header';
 import { TrackerAnalytics } from './components/TrackerAnalytics';
 import { TrackerDialog } from './components/TrackerDialog';
+import { HabitExportControls } from './components/HabitExportControls';
+import { useDailyReminder } from './hooks/useDailyReminder';
+import type { HabitExportFormat } from './utils/habitExport';
 import { downloadHabitExport } from './utils/habitExport';
 import GreetingBanner from './components/GreetingBanner';
 import { ShieldCheck, Loader2, AlertCircle, X } from 'lucide-react';
@@ -26,6 +29,8 @@ const SetupScreen = lazy(() => import('./components/SetupScreen').then((module) 
 const LandingPage = lazy(() => import('./components/LandingPage').then((module) => ({ default: module.LandingPage })));
 const PWAInstallModal = lazy(() => import('./components/PWAInstallModal').then((module) => ({ default: module.PWAInstallModal })));
 
+const Settings = lazy(() => import('./components/Settings').then((module) => ({ default: module.Settings })));
+
 const trackerFallback = <div className="min-h-48" role="status">Loading tracker…</div>;
 const pageFallback = <div className="p-6 text-center" role="status">Loading DAYBIT…</div>;
 
@@ -42,7 +47,7 @@ export default function App() {
   const [mobileTab, setMobileTab] = useState(launchTab ?? 'today');
   const updateReady = usePWAUpdateReady();
   const [applyingUpdate, setApplyingUpdate] = useState(false);
-  const [dialog, setDialog] = useState<'focus' | 'export' | null>(null);
+  const [dialog, setDialog] = useState<'focus' | 'export' | 'settings' | null>(null);
 
   // ── PWA Installation Hook ──
   const {
@@ -239,6 +244,8 @@ export default function App() {
   }, [habits, selectedCategory]);
 
   const todayDay = useMemo(() => getCalendarDay(todayDate), [todayDate]);
+  const reminder = useDailyReminder(user?.id, sessionReady && !isAuthChecking && isSetupComplete && !showLandingPage &&
+    habits.some((habit) => !habit.completions[todayDay.dateStr]));
   const todayMonthDays = useMemo(
     () => getDaysForMonth(todayDate.getFullYear(), todayDate.getMonth(), todayDate),
     [todayDate],
@@ -287,10 +294,26 @@ export default function App() {
   };
 
   const canExport = !user || Boolean(cloud.state?.revision);
+  const exportHabits = (format: HabitExportFormat) => downloadHabitExport(habits, format, todayDay.dateStr);
+  const pendingCount = cloud.state?.pending.filter((entry) => entry.operation.kind !== 'initialize').length ?? 0;
+  const accountStatus = !user ? 'Guest mode'
+    : cloud.offline ? 'Offline'
+    : syncMessage ? 'Sync pending'
+    : cloud.syncing || !cloud.state?.revision ? 'Syncing'
+    : 'Synced';
+  const settingsSyncStatus = !user ? 'Habits are saved locally in this browser.'
+    : syncMessage ?? (accountStatus === 'Synced' ? 'Habits are synced on this device.' : 'Connecting to Daybit Cloud.');
+  const reminderNotice = reminder.due && (
+    <div role="status" className="daybit-panel mb-3 flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+      <span>Time to check in on today’s habits.</span>
+      <button type="button" className="daybit-quiet min-h-8" onClick={reminder.dismiss}>Dismiss reminder</button>
+    </div>
+  );
   const closeTrackerDialog = () => {
     setDialog(null);
     requestAnimationFrame(() => {
-      const triggers = document.querySelectorAll<HTMLButtonElement>('button[aria-label="More Options"]');
+      const label = dialog === 'settings' ? 'Open account settings' : 'More Options';
+      const triggers = document.querySelectorAll<HTMLButtonElement>(`button[aria-label="${label}"]`);
       Array.from(triggers).find((button) => button.offsetWidth > 0)?.focus();
     });
   };
@@ -359,13 +382,15 @@ export default function App() {
     return (
       <Suspense fallback={pageFallback}>
         <SetupScreen
-          theme={theme}
-          onToggleTheme={toggleTheme}
-          currentHabits={habits}
+          existingHabits={[GUEST_STORAGE_KEY, ...LEGACY_STORAGE_KEYS].some((key) => {
+            try { return Boolean(localStorage.getItem(key)); } catch { return false; }
+          }) ? habits : []}
+          onOpenAuth={() => setIsAuthModalOpen(true)}
           onSaveHabits={handleSaveSetupHabits}
           onComplete={handleSetupComplete}
           initialError={authBannerError}
         />
+        {isAuthModalOpen && <AuthModal isOpen onClose={() => setIsAuthModalOpen(false)} />}
       </Suspense>
     );
   }
@@ -400,7 +425,8 @@ export default function App() {
         onOpenAddModal={openAddModal}
         bestStreak={bestStreak}
         user={user}
-        isSyncing={cloud.syncing}
+        accountStatus={accountStatus}
+        onOpenSettings={() => setDialog('settings')}
         syncWarning={syncMessage}
         onOpenAuthModal={() => setIsAuthModalOpen(true)}
         onSignOut={handleSignOut}
@@ -418,6 +444,8 @@ export default function App() {
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-[1700px] w-full mx-auto px-3 sm:px-6 py-3 sm:py-5 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] sm:pb-6 space-y-4 sm:space-y-5 animate-fade-in">
+
+        {reminderNotice}
 
         {user && (syncMessage || cloud.state?.missingHabit) && (
           <div role="status" className="rounded-xl border border-amber-300 px-3 py-2 text-sm dark:border-amber-800">
@@ -552,6 +580,7 @@ export default function App() {
 
       {dialog === 'focus' && (
         <TrackerDialog title="Focus mode" onClose={closeTrackerDialog} fullScreen>
+          {reminderNotice}
           {syncMessage && <p role="status" className="mb-3 text-sm text-[var(--daybit-muted)]">{syncMessage}</p>}
           <Suspense fallback={trackerFallback}>
             <HabitGrid {...gridProps} activeView="today" focusMode isReorderMode={false} />
@@ -560,15 +589,38 @@ export default function App() {
       )}
       {dialog === 'export' && (
         <TrackerDialog title="Export data" onClose={closeTrackerDialog}>
-          <p className="mb-4 text-sm text-[var(--daybit-muted)]">
-            {canExport
-              ? user ? 'Download the habits and history available for this account on this device.' : 'Download the habits and history from this browser’s guest workspace.'
-              : 'Load your account’s habits before exporting.'}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="daybit-secondary disabled:opacity-50" disabled={!canExport} onClick={() => downloadHabitExport(habits, 'csv', todayDay.dateStr)}>Download CSV</button>
-            <button type="button" className="daybit-secondary disabled:opacity-50" disabled={!canExport} onClick={() => downloadHabitExport(habits, 'json', todayDay.dateStr)}>Download JSON</button>
-          </div>
+          <HabitExportControls signedIn={Boolean(user)} ready={canExport} onExport={exportHabits} />
+        </TrackerDialog>
+      )}
+      {dialog === 'settings' && (
+        <TrackerDialog title="Settings" onClose={closeTrackerDialog} wide>
+          <Suspense fallback={<p role="status">Loading settings…</p>}>
+            <Settings
+              user={user}
+              theme={theme}
+              onThemeChange={(selection) => { if (theme !== selection) toggleTheme(); }}
+              onSignIn={() => {
+                setDialog(null);
+                setIsAuthModalOpen(true);
+              }}
+              onSignOut={handleSignOut}
+              accountError={authBannerError}
+              reminder={reminder.settings}
+              reminderError={reminder.error}
+              reminderDue={reminder.due}
+              onReminderChange={reminder.save}
+              installed={isStandalone}
+              onInstall={() => {
+                setDialog(null);
+                void promptInstall();
+              }}
+              exportReady={canExport}
+              onExport={exportHabits}
+              syncStatus={settingsSyncStatus}
+              pendingCount={pendingCount}
+              onRetrySync={cloud.retry}
+            />
+          </Suspense>
         </TrackerDialog>
       )}
 

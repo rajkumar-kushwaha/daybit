@@ -20,11 +20,12 @@ async function worker(version, existing = [], failInstall = false) {
   const caches = new Map(existing.map((key) => [key, new Map()]));
   const handlers = new Map();
   let skipped = 0;
+  const opened = [];
   runInNewContext(source.replace('/* BUILD CONFIG */ null', JSON.stringify({
     version, shell, files: [[shell, ''], [bundle, '']],
   })), {
     Request, URL, Response,
-    self: { location: { origin: 'https://example.test' }, clients: { claim: async () => {} },
+    self: { location: { origin: 'https://example.test' }, clients: { claim: async () => {}, openWindow: async (url) => { opened.push(url); } },
       addEventListener: (type, callback) => handlers.set(type, callback),
       skipWaiting: async () => { skipped++; } },
     caches: {
@@ -49,7 +50,7 @@ async function worker(version, existing = [], failInstall = false) {
     handlers.get(type)({ ...details, waitUntil: receive, respondWith: receive });
     return result;
   }
-  return { caches, event, skipped: () => skipped, shell, bundle };
+  return { caches, event, skipped: () => skipped, shell, bundle, opened };
 }
 
 test('the first offline navigation uses the precached shell and matching bundle', async () => {
@@ -78,4 +79,13 @@ test('updates wait for consent and failed precache leaves the incumbent cache in
   assert.equal(staged.skipped(), 1);
   await staged.event('activate');
   assert.deepEqual([...staged.caches.keys()], ['unrelated-cache', 'daybit-release-two']);
+});
+
+test('a daily reminder notification opens the Today shortcut', async () => {
+  const { event, opened } = await worker('one');
+  let closed = false;
+  const notification = { data: { kind: 'daily-reminder' }, close: () => { closed = true; } };
+  await event('notificationclick', { notification });
+  assert.equal(closed, true);
+  assert.deepEqual(opened, ['https://example.test/?tab=today']);
 });

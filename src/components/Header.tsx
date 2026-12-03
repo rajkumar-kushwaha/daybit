@@ -5,7 +5,6 @@ import {
   RotateCcw,
   Flame,
   Cloud,
-  RefreshCw,
   LogOut,
   Sun,
   Moon,
@@ -31,7 +30,8 @@ interface HeaderProps {
   onOpenAddModal: () => void;
   bestStreak: number;
   user: HabitProfile | null;
-  isSyncing: boolean;
+  accountStatus: string;
+  onOpenSettings: () => void;
   syncWarning?: string;
   onOpenAuthModal: () => void;
   onSignOut: () => void;
@@ -57,7 +57,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenAddModal,
   bestStreak,
   user,
-  isSyncing,
+  accountStatus,
+  onOpenSettings,
   syncWarning,
   onOpenAuthModal,
   onSignOut,
@@ -112,6 +113,19 @@ export const Header: React.FC<HeaderProps> = ({
     };
   }, [isDesktopMenuOpen, isMobileMenuOpen]);
 
+  const accountIndicator = (
+    <button
+      type="button"
+      onClick={onOpenSettings}
+      aria-label="Open account settings"
+      title={syncWarning ?? accountStatus}
+      className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[var(--daybit-border)] px-2 text-[11px] font-medium hover:bg-[var(--daybit-subtle)]"
+    >
+      {user ? <Cloud className="size-3.5 shrink-0" aria-hidden="true" /> : <UserIcon className="size-3.5 shrink-0" aria-hidden="true" />}
+      <span>{accountStatus}</span>
+    </button>
+  );
+
   return (
     <header className="sticky top-0 z-30 bg-[var(--daybit-panel)] border-b border-[var(--daybit-border)] transition-colors duration-200">
       <div className="max-w-[1700px] mx-auto px-3 sm:px-6 py-2 sm:py-2.5">
@@ -126,19 +140,7 @@ export const Header: React.FC<HeaderProps> = ({
 
             {/* Right Action Icons */}
             <div className="flex items-center gap-1.5 shrink-0">
-              {/* Cloud Sync Status Indicator */}
-              {user && (
-                <div
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 transition-all"
-                  title={syncWarning ?? (isSyncing ? 'Syncing with Google Cloud...' : 'Synced with Google Cloud')}
-                >
-                  {isSyncing ? (
-                    <RefreshCw className="w-3.5 h-3.5 text-amber-500 animate-spin" />
-                  ) : (
-                    <Cloud className="w-3.5 h-3.5 text-emerald-500" />
-                  )}
-                </div>
-              )}
+              {accountIndicator}
 
               {/* Streak Pill */}
               <div title="Best streak to date" className="inline-flex h-7 items-center gap-1 px-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 text-xs font-bold">
@@ -170,6 +172,7 @@ export const Header: React.FC<HeaderProps> = ({
                   >
                     <div className="p-1">
                       {[
+                        { label: 'Settings', action: onOpenSettings },
                         { label: 'Focus mode', action: onOpenFocus },
                         { label: 'Export data', action: onOpenExport },
                       ].map(({ label, action }) => (
@@ -262,7 +265,7 @@ export const Header: React.FC<HeaderProps> = ({
                                 </span>
                               </div>
                               <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 shrink-0">
-                                Synced
+                                {accountStatus}
                               </span>
                             </div>
                             {user.email && (
@@ -407,25 +410,7 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Right: Streak, New Habit, More Menu */}
           <div className="flex items-center gap-2">
-            {/* Cloud Sync Indicator (Desktop) */}
-            {user && (
-              <div
-                className="inline-flex h-8 items-center gap-1.5 px-2.5 rounded-lg bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 text-xs font-semibold text-slate-600 dark:text-slate-300 shadow-2xs transition-all"
-                title={syncWarning ?? (isSyncing ? 'Syncing changes with Google Cloud...' : 'All changes saved to Google Cloud')}
-              >
-                {isSyncing ? (
-                  <>
-                    <RefreshCw className="w-3.5 h-3.5 text-amber-500 animate-spin" />
-                    <span className="text-[11px] text-amber-600 dark:text-amber-400">Syncing...</span>
-                  </>
-                ) : (
-                  <>
-                    <Cloud className="w-3.5 h-3.5 text-emerald-500" />
-                    <span className="text-[11px] text-emerald-600 dark:text-emerald-400">Synced</span>
-                  </>
-                )}
-              </div>
-            )}
+            {accountIndicator}
 
             {/* Streak Counter Pill */}
             <div title="Best streak to date" className="inline-flex h-8 items-center gap-1.5 px-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 text-xs font-semibold shadow-2xs">
@@ -465,6 +450,7 @@ export const Header: React.FC<HeaderProps> = ({
                 >
                   <div className="p-1">
                     {[
+                      { label: 'Settings', action: onOpenSettings },
                       { label: 'Focus mode', action: onOpenFocus },
                       { label: 'Export data', action: onOpenExport },
                     ].map(({ label, action }) => (
@@ -557,7 +543,7 @@ export const Header: React.FC<HeaderProps> = ({
                               </span>
                             </div>
                             <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 shrink-0">
-                              Synced
+                                {accountStatus}
                             </span>
                           </div>
                           {user.email && (

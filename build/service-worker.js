@@ -41,3 +41,9 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'SKIP_WAITING') event.waitUntil(self.skipWaiting());
 });
+
+self.addEventListener('notificationclick', (event) => {
+  if (event.notification.data?.kind !== 'daily-reminder') return;
+  event.notification.close();
+  event.waitUntil(self.clients.openWindow(new URL('/?tab=today', self.location.origin).href));
+});
