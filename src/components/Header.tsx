@@ -1,3 +1,4 @@
+import { DaybitBrand } from './DaybitBrand';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   Plus,
@@ -108,7 +109,7 @@ export const Header: React.FC<HeaderProps> = ({
   }, [isDesktopMenuOpen, isMobileMenuOpen]);
 
   return (
-    <header className="sticky top-0 z-30 backdrop-blur-xl bg-white/95 dark:bg-[#0b0f19]/95 border-b border-slate-200/80 dark:border-slate-800/80 shadow-xs transition-colors duration-200">
+    <header className="sticky top-0 z-30 bg-[var(--daybit-panel)] border-b border-[var(--daybit-border)] transition-colors duration-200">
       <div className="max-w-[1700px] mx-auto px-3 sm:px-6 py-2 sm:py-2.5">
         
         {/* ─────────────────────────────────────────────────────────────
@@ -117,27 +118,7 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="flex md:hidden flex-col gap-2">
           {/* Top Row: Logo + Streak + Three Dots Menu */}
           <div className="flex items-center justify-between gap-2">
-            {/* Brand Logo & Wordmark Lockup (Mobile) */}
-            <div className="flex items-center gap-2 select-none shrink-0 cursor-pointer">
-              <img
-                src="/icons/flame-emblem.png"
-                alt="Daybit"
-                className="w-7 h-7 object-contain shrink-0 drop-shadow-xs block dark:hidden"
-              />
-              <img
-                src="/icons/flame-emblem.png"
-                alt="Daybit"
-                className="w-7 h-7 object-contain shrink-0 drop-shadow-[0_0_10px_rgba(245,158,11,0.3)] hidden dark:block"
-              />
-              <div className="flex items-center font-black tracking-[-0.03em] text-[1.1rem] leading-none select-none">
-                <span className="text-slate-900 dark:text-white transition-colors duration-200">
-                  Day
-                </span>
-                <span className="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 dark:from-amber-400 dark:via-orange-400 dark:to-yellow-300 bg-clip-text text-transparent">
-                  bit
-                </span>
-              </div>
-            </div>
+            <DaybitBrand compact />
 
             {/* Right Action Icons */}
             <div className="flex items-center gap-1.5 shrink-0">
@@ -157,7 +138,7 @@ export const Header: React.FC<HeaderProps> = ({
 
               {/* Streak Pill */}
               <div title="Best streak to date" className="inline-flex h-7 items-center gap-1 px-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 text-xs font-bold">
-                <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+                <Flame className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                 <span>{bestStreak}d</span>
               </div>
 
@@ -234,7 +215,6 @@ export const Header: React.FC<HeaderProps> = ({
                             <Download className="w-4 h-4 text-emerald-500" />
                             <span>Install App</span>
                           </div>
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">Free</span>
                         </button>
                       )}
 
@@ -249,7 +229,6 @@ export const Header: React.FC<HeaderProps> = ({
                             <Sparkles className="w-4 h-4 text-amber-500" />
                             <span>About Daybit</span>
                           </div>
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-500 dark:text-amber-400">Intro</span>
                         </button>
                       )}
                     </div>
@@ -361,27 +340,7 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="hidden md:flex md:items-center md:justify-between gap-3">
           {/* Left: Brand Logo + Month Navigation */}
           <div className="flex items-center gap-4">
-            {/* Brand Logo & Wordmark Lockup */}
-            <div className="flex items-center gap-2.5 select-none shrink-0 cursor-pointer group transition-opacity hover:opacity-95">
-              <img
-                src="/icons/flame-emblem.png"
-                alt="Daybit"
-                className="w-8 h-8 object-contain shrink-0 drop-shadow-xs transition-transform duration-300 group-hover:scale-105 block dark:hidden"
-              />
-              <img
-                src="/icons/flame-emblem.png"
-                alt="Daybit"
-                className="w-8 h-8 object-contain shrink-0 drop-shadow-[0_0_12px_rgba(245,158,11,0.3)] transition-transform duration-300 group-hover:scale-105 hidden dark:block"
-              />
-              <div className="flex items-center font-black tracking-[-0.035em] text-[1.25rem] leading-none select-none">
-                <span className="text-slate-900 dark:text-white transition-colors duration-200">
-                  Day
-                </span>
-                <span className="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 dark:from-amber-400 dark:via-orange-400 dark:to-yellow-300 bg-clip-text text-transparent drop-shadow-xs">
-                  bit
-                </span>
-              </div>
-            </div>
+            <DaybitBrand />
 
             <div className="h-5 w-px bg-slate-200 dark:bg-slate-700/80" />
 
@@ -454,7 +413,7 @@ export const Header: React.FC<HeaderProps> = ({
 
             {/* Streak Counter Pill */}
             <div title="Best streak to date" className="inline-flex h-8 items-center gap-1.5 px-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 text-xs font-semibold shadow-2xs">
-              <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500 animate-pulse" />
+              <Flame className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
               <span className="font-extrabold text-amber-950 dark:text-amber-100">{bestStreak}d</span>
             </div>
 
@@ -539,7 +498,6 @@ export const Header: React.FC<HeaderProps> = ({
                           <Download className="w-4 h-4 text-emerald-500" />
                           <span>Install App</span>
                         </div>
-                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">Free</span>
                       </button>
                     )}
 
@@ -554,7 +512,6 @@ export const Header: React.FC<HeaderProps> = ({
                           <Sparkles className="w-4 h-4 text-amber-500" />
                           <span>About Daybit</span>
                         </div>
-                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-500 dark:text-amber-400">Intro</span>
                       </button>
                     )}
                   </div>

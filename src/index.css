@@ -5,24 +5,72 @@
 @layer base {
   html {
     color-scheme: light;
+    --daybit-page: #f7f8f9;
+    --daybit-panel: #fff;
+    --daybit-subtle: #f0f2f4;
+    --daybit-border: #dde2e8;
+    --daybit-text: #161d29;
+    --daybit-muted: #526073;
+    --daybit-progress: #087657;
   }
 
   html.dark {
     color-scheme: dark;
+    --daybit-page: #10131a;
+    --daybit-panel: #171b24;
+    --daybit-subtle: #202632;
+    --daybit-border: #303846;
+    --daybit-text: #edf1f7;
+    --daybit-muted: #aab5c5;
+    --daybit-progress: #58c9a3;
   }
 
   body {
-    @apply font-sans text-slate-800 dark:text-slate-100 min-h-screen selection:bg-emerald-500 selection:text-white bg-slate-50 dark:bg-[#0b0f19];
+    @apply min-h-screen font-sans selection:bg-emerald-700 selection:text-white;
+    background: var(--daybit-page);
+    color: var(--daybit-text);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-tap-highlight-color: transparent;
-    background-image: radial-gradient(at 50% 0%, rgba(16, 185, 129, 0.05) 0px, transparent 50%),
-                      radial-gradient(at 100% 0%, rgba(99, 102, 241, 0.04) 0px, transparent 40%);
-    background-attachment: fixed;
   }
 
-  .dark body {
-    background-image: radial-gradient(at 50% -10%, rgba(16, 185, 129, 0.08) 0px, transparent 55%),
-                      radial-gradient(at 90% 10%, rgba(99, 102, 241, 0.06) 0px, transparent 45%);
+  :focus-visible {
+    outline: 2px solid var(--daybit-progress);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .daybit-panel {
+    @apply rounded-2xl border;
+    background: var(--daybit-panel);
+    border-color: var(--daybit-border);
+  }
+
+  .daybit-section-title {
+    @apply text-xl font-semibold tracking-tight sm:text-2xl;
+    color: var(--daybit-text);
+  }
+
+  .daybit-primary, .daybit-secondary, .daybit-quiet {
+    @apply inline-flex min-h-10 items-center justify-center rounded-lg px-3.5 text-sm font-semibold transition-colors;
+  }
+
+  .daybit-primary {
+    @apply bg-slate-950 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-950 dark:hover:bg-white;
+  }
+
+  .daybit-secondary {
+    @apply border;
+    background: var(--daybit-panel);
+    border-color: var(--daybit-border);
+  }
+
+  .daybit-secondary:hover, .daybit-quiet:hover {
+    background: var(--daybit-subtle);
+  }
+
+  .daybit-quiet {
+    color: var(--daybit-muted);
   }
 }
 
@@ -205,95 +253,4 @@ div[style*="2147483647"] {
   visibility: hidden !important;
   opacity: 0 !important;
   pointer-events: none !important;
-}
-
-/* Aesthetic Metallic Alloy Theme for Landing & Showcase */
-.theme-alloy {
-  background-color: #070a13;
-  background-image: 
-    radial-gradient(ellipse 90% 55% at 50% -5%, rgba(45, 60, 95, 0.42) 0%, transparent 70%),
-    radial-gradient(ellipse 65% 45% at 88% 22%, rgba(180, 83, 9, 0.16) 0%, transparent 60%),
-    radial-gradient(ellipse 60% 40% at 12% 55%, rgba(30, 48, 80, 0.25) 0%, transparent 65%),
-    linear-gradient(180deg, #090e1a 0%, #060912 100%);
-  background-attachment: fixed;
-}
-.alloy-card {
-  background: #0f1626;
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  box-shadow: 0 20px 45px -15px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(245, 158, 11, 0.08);
-}
-
-
-
-
-/* ═══════════════════════════════════════════════════
-   LANDING PAGE — DYNAMIC ANIMATION SYSTEM
-   ═══════════════════════════════════════════════════ */
-
-/* 1. Hero entrance: slides up + fades in */
-@keyframes fadeSlideUp {
-  from {
-    opacity: 0;
-    transform: translateY(36px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* 2. Mockup float: gentle infinite bob */
-@keyframes float {
-  0%, 100% { transform: translateY(0px); }
-  50%       { transform: translateY(-9px); }
-}
-
-/* 3. Gradient shimmer sweep on brand text */
-@keyframes shimmer {
-  0%   { background-position: 0% 50%; }
-  50%  { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
-}
-
-/* 4. Scroll-reveal base state (invisible + shifted down) */
-.reveal {
-  opacity: 0;
-  transform: translateY(32px);
-  transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
-              transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-/* When IntersectionObserver fires, add .is-visible */
-.reveal.is-visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-/* 5. Hero animated elements (mount stagger driven by animation-delay) */
-.hero-anim {
-  animation: fadeSlideUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-/* 6. Floating mock card wrapper */
-.mock-float {
-  animation: float 4.5s ease-in-out infinite;
-}
-
-/* 7. Shimmer gradient text helper */
-.shimmer-text {
-  background-size: 200% 200%;
-  animation: shimmer 3.5s ease infinite;
-}
-
-/* 8. Scroll progress bar */
-#scroll-progress-bar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  height: 2px;
-  z-index: 9999;
-  background: linear-gradient(90deg, #f59e0b, #f97316, #fbbf24);
-  box-shadow: 0 0 10px rgba(249, 115, 22, 0.6);
-  transition: width 0.08s linear;
-  pointer-events: none;
 }

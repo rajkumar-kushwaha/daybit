@@ -1,4 +1,4 @@
-import { Check, CheckCircle2, Trash2, Pencil, Flame, Plus } from 'lucide-react';
+import { Check, Trash2, Pencil, Flame, Plus } from 'lucide-react';
 import type { CalendarDay } from '../utils/dateUtils';
 import type { MonthlyAnalytics } from '../utils/habitAnalytics';
 import { HabitIcon } from './HabitIcon';
@@ -37,44 +37,23 @@ export function TodayHabitList({
   return (
     <div className="p-3.5 sm:p-6 space-y-3">
         <>
-          {/* Daily Hero Banner */}
-          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-500/10 via-teal-500/5 to-transparent dark:from-emerald-950/40 dark:via-teal-950/20 dark:to-transparent border border-emerald-500/20 dark:border-emerald-800/40 p-4 sm:p-5 shadow-xs">
-            <div className="flex items-center justify-between gap-3 mb-2.5">
-              <div>
-                <p className="text-[11px] font-extrabold uppercase tracking-widest text-emerald-700 dark:text-emerald-400">
-                  {todayDay.fullDayName} · {todayDay.dateStr}
-                </p>
-                {todayCompletedCount === todayEligibleCount && todayEligibleCount > 0 ? (
-                  <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white mt-0.5 tracking-tight flex items-center gap-1.5">
-                    <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 stroke-[2.5] inline-block shrink-0" />
-                    <span>All Done Today!</span>
-                  </h3>
-                ) : (
-                  <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white mt-0.5 tracking-tight">
-                    {todayEligibleCount - todayCompletedCount} {todayEligibleCount - todayCompletedCount === 1 ? 'habit' : 'habits'} remaining
-                  </h3>
-                )}
+          <section aria-label="Daily progress" className="rounded-xl bg-[var(--daybit-subtle)] p-4 sm:p-5">
+            <div className="mb-3 flex items-end justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-[var(--daybit-muted)]"><time dateTime={todayDay.dateStr}>{todayDay.fullDayName} · {todayDay.dateStr}</time></p>
+                <h2 className="mt-1 text-xl font-semibold tracking-tight">
+                  {todayEligibleCount > 0 && todayCompletedCount === todayEligibleCount ? 'All done today' : 'Today’s checklist'}
+                </h2>
               </div>
-              <div className="text-right shrink-0">
-                <span className="text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400">
-                  {todayPercentage ?? 0}%
-                </span>
-                <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
-                  {todayCompletedCount} of {todayEligibleCount} done
-                </p>
-              </div>
+              <p className="shrink-0 text-right" aria-live="polite">
+                <span className="block text-2xl font-semibold leading-none tracking-tight tabular-nums text-[var(--daybit-progress)]">{todayPercentage ?? 0}%</span>
+                <span className="mt-1 block text-xs tabular-nums text-[var(--daybit-muted)]">{todayCompletedCount} of {todayEligibleCount} done</span>
+              </p>
             </div>
-
-            {/* Smooth Progress Bar */}
-            <div className="w-full bg-slate-200/80 dark:bg-slate-800/80 h-2 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-500 ease-out shadow-xs shadow-emerald-500/50"
-                style={{
-                  width: `${todayPercentage ?? 0}%`,
-                }}
-              />
+            <div className="h-1.5 overflow-hidden rounded-full bg-[var(--daybit-border)]" aria-hidden="true">
+              <div className="h-full rounded-full bg-[var(--daybit-progress)] transition-[width]" style={{ width: `${todayPercentage ?? 0}%` }} />
             </div>
-          </div>
+          </section>
 
           {/* Reorder Mode Active Banner */}
           {canReorder && <HabitReorderBanner onDone={handleExitReorderMode} />}
@@ -118,7 +97,7 @@ export function TodayHabitList({
                           : 'border-indigo-200/90 dark:border-indigo-800/80 bg-white dark:bg-[#121829] shadow-xs'
                         : isChecked
                         ? 'bg-emerald-50/80 dark:bg-emerald-950/35 border-emerald-300/70 dark:border-emerald-800/60 shadow-xs shadow-emerald-500/5 hover:bg-emerald-50 dark:hover:bg-emerald-950/45 hover:border-emerald-400 cursor-pointer'
-                        : 'bg-white dark:bg-[#121829] border-slate-200 dark:border-slate-800/90 hover:border-emerald-500/40 dark:hover:border-emerald-500/40 shadow-xs hover:shadow-md cursor-pointer'
+                        : 'bg-[var(--daybit-panel)] border-[var(--daybit-border)] hover:border-emerald-600 cursor-pointer'
                     }`}
                   >
                     {/* Left: Reorder Handle (when in Reorder Mode) OR Circle Checkbox (Normal) + Icon + Name */}
@@ -152,16 +131,16 @@ export function TodayHabitList({
                           style={
                             isChecked
                               ? {
-                                  backgroundColor: habit.color,
-                                  boxShadow: `0 0 0 3px ${habit.color}25, 0 2px 10px ${habit.color}40`,
+                                  backgroundColor: 'var(--daybit-progress)',
                                 }
                               : undefined
                           }
                           title={isChecked ? 'Mark pending' : 'Mark completed'}
                           aria-label={`Toggle habit ${habit.name}`}
+                            aria-pressed={isChecked}
                         >
                           {isChecked && (
-                            <Check className="w-4 h-4 text-white stroke-[3.5] animate-check-pop" />
+                            <Check className="w-4 h-4 text-white dark:text-slate-950 stroke-[3] animate-check-pop" />
                           )}
                         </button>
                       )}
@@ -196,16 +175,11 @@ export function TodayHabitList({
                           </span>
 
                           {/* Monthly progress */}
-                          <span className="text-[10px] text-slate-400 dark:text-slate-500 font-semibold whitespace-nowrap">
+                          <span className="text-[10px] text-[var(--daybit-muted)] font-medium whitespace-nowrap">
                             {completedDaysInMonth}/{target}d
                           </span>
 
-                          {isChecked && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100/90 dark:bg-emerald-950/70 px-2 py-0.5 rounded-md transition-all animate-fade-in">
-                              <Check className="w-3 h-3 stroke-[3]" />
-                              <span>Done</span>
-                            </span>
-                          )}
+
                         </div>
                       </div>
                     </div>
@@ -227,7 +201,7 @@ export function TodayHabitList({
                             e.stopPropagation();
                             onEditHabit(habit);
                           }}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 active:scale-90 transition-all cursor-pointer"
+                          className="grid size-8 place-items-center rounded-lg text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 active:scale-90 transition-all cursor-pointer"
                           title={`Edit "${habit.name}"`}
                           aria-label="Edit habit"
                         >
@@ -244,7 +218,7 @@ export function TodayHabitList({
                             onDeleteHabit(habit.id);
                           }
                         }}
-                        className="p-1.5 rounded-lg text-slate-300 dark:text-slate-600 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 active:scale-90 transition-all cursor-pointer"
+                        className="grid size-8 place-items-center rounded-lg text-slate-300 dark:text-slate-600 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 active:scale-90 transition-all cursor-pointer"
                         title="Delete habit"
                         aria-label="Delete habit"
                       >

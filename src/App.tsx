@@ -7,7 +7,7 @@ import { calculateHabitStreak, calculateMonthlyAnalytics } from './utils/habitAn
 import { Header } from './components/Header';
 import { HabitStats } from './components/HabitStats';
 import GreetingBanner from './components/GreetingBanner';
-import { Sparkles, FileSpreadsheet, ShieldCheck, Loader2, AlertCircle, X } from 'lucide-react';
+import { ShieldCheck, Loader2, AlertCircle, X } from 'lucide-react';
 import { HabitAnalyticsCharts } from './components/HabitAnalyticsCharts';
 import { MobileBottomBar } from './components/MobileBottomBar';
 import { usePWAInstall } from './hooks/usePWAInstall';
@@ -245,7 +245,6 @@ export default function App() {
     () => days.some((day) => day.isToday) ? analytics : calculateMonthlyAnalytics(todayMonthDays, filteredHabits),
     [days, analytics, todayMonthDays, filteredHabits],
   );
-  const todayProgress = todayMonthAnalytics.daily[todayDay.dayNumber - 1];
   const streaks = useMemo(
     () => new Map(filteredHabits.map((habit) => [habit.id, calculateHabitStreak(habit, todayDate)])),
     [filteredHabits, todayDate],
@@ -398,7 +397,7 @@ export default function App() {
       />
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-[1700px] w-full mx-auto px-3 sm:px-6 py-3 sm:py-5 pb-24 sm:pb-6 space-y-4 sm:space-y-5 animate-fade-in">
+      <main className="flex-1 max-w-[1700px] w-full mx-auto px-3 sm:px-6 py-3 sm:py-5 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] sm:pb-6 space-y-4 sm:space-y-5 animate-fade-in">
 
         {user && (syncMessage || cloud.state?.missingHabit) && (
           <div role="status" className="rounded-xl border border-amber-300 px-3 py-2 text-sm dark:border-amber-800">
@@ -479,12 +478,9 @@ export default function App() {
             <div className="space-y-3.5 animate-fade-in">
               <div className="flex items-center justify-between px-1">
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-xs shadow-emerald-500/50" />
-                  <h3 className="text-sm font-extrabold text-slate-800 dark:text-slate-100 tracking-tight">
-                    Monthly Performance
-                  </h3>
+                  <h2 className="daybit-section-title">Monthly Performance</h2>
                 </div>
-                <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full border border-slate-200/60 dark:border-slate-700/60">
+                <span className="shrink-0 text-xs font-medium text-[var(--daybit-muted)]">
                   {monthName} {currentDate.getFullYear()}
                 </span>
               </div>
@@ -503,9 +499,6 @@ export default function App() {
                     {user ? (syncMessage ?? 'Cloud & Local sync active') : 'Local storage auto-saved'}
                   </span>
                 </div>
-                <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">
-                  Secured
-                </span>
               </div>
             </div>
           )}
@@ -526,11 +519,8 @@ export default function App() {
           {/* Unified Monthly Analysis & Performance Section */}
           <div id="analytics-section" className="space-y-4 pt-2">
             <div className="flex items-center gap-2 px-1">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-xs shadow-emerald-500/50" />
-              <h3 className="text-sm sm:text-base font-extrabold text-slate-800 dark:text-slate-100 tracking-tight">
-                Monthly Analytics & Performance
-              </h3>
-              <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full border border-slate-200/60 dark:border-slate-700/60">
+              <h2 className="daybit-section-title">Monthly analytics</h2>
+              <span className="shrink-0 text-xs font-medium text-[var(--daybit-muted)]">
                 {monthName}
               </span>
             </div>
@@ -553,17 +543,6 @@ export default function App() {
                   : 'Your habits and check-ins are saved in your browser. Sign in to sync across devices!'}
               </span>
             </div>
-            <div className="flex items-center gap-3 text-slate-400 dark:text-slate-500">
-              <span className="flex items-center gap-1">
-                <FileSpreadsheet className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
-                Monthly Tracker
-              </span>
-              <span>•</span>
-              <span className="flex items-center gap-1">
-                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                Live Streak Tracking
-              </span>
-            </div>
           </div>
         </div>}
       </main>
@@ -576,8 +555,6 @@ export default function App() {
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
         onOpenAddModal={openAddModal}
-        todayCompletedCount={todayProgress.count}
-        totalHabitsCount={todayProgress.eligible}
       />
 
       <Suspense fallback={null}>

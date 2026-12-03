@@ -190,10 +190,14 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
     if (todayThRef.current && tableContainerRef.current) {
       const container = tableContainerRef.current;
       const todayEl = todayThRef.current;
-      const stickyColWidth = window.innerWidth < 640 ? 210 : 280;
+      const stickyColWidth = container.querySelector('thead th')?.getBoundingClientRect().width ?? 0;
+      const summaryWidth = window.matchMedia('(min-width: 1024px)').matches
+        ? Array.from(container.querySelectorAll('[data-pinned-summary]')).reduce((total, cell) => total + cell.getBoundingClientRect().width, 0)
+        : 0;
+      const visibleWidth = Math.max(0, container.clientWidth - stickyColWidth - summaryWidth);
       const targetScroll = Math.max(
         0,
-        todayEl.offsetLeft - stickyColWidth - (container.clientWidth - stickyColWidth) / 2 + todayEl.clientWidth / 2
+        todayEl.offsetLeft - stickyColWidth - visibleWidth / 2 + todayEl.clientWidth / 2
       );
       container.scrollTo({ left: targetScroll, behavior });
       setTimeout(updateTableScrollMetrics, 100);
@@ -224,10 +228,11 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
 
     // Celebration is optional. A failed effect must not affect a saved check-in.
     void import('canvas-confetti').then(({ default: confetti }) => confetti({
-      particleCount: day.isToday ? 28 : 20,
-      spread: day.isToday ? 45 : 35,
+      particleCount: day.isToday ? 12 : 8,
+      spread: 32,
+      ticks: 75,
       origin: { y: 0.7 },
-      colors: day.isToday ? ['#10b981', '#6366f1', '#f59e0b', '#06b6d4'] : ['#10b981', '#6366f1', '#f59e0b'],
+      colors: ['#087657', '#58c9a3', '#b77925'],
       disableForReducedMotion: true,
     })).catch(() => {});
   };
@@ -241,12 +246,12 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
     todayMonthAnalytics.daily[todayDay.dayNumber - 1];
 
   return (
-    <div ref={gridRef} className="bg-white dark:bg-[#0f1422] rounded-2xl border border-slate-200/80 dark:border-slate-800/80 shadow-xs overflow-hidden transition-colors duration-200">
+    <div ref={gridRef} className="daybit-panel min-w-0 overflow-hidden">
       <span className="sr-only" role="status">{announcement}</span>
       {/* ─────────────────────────────────────────────────────────────
           STREAMLINED GRID TOOLBAR (VIEW SWITCHER + CATEGORIES + LOCK)
       ───────────────────────────────────────────────────────────── */}
-      <div className="bg-slate-50/90 dark:bg-slate-900/90 border-b border-slate-200/80 dark:border-slate-800/80 text-xs">
+      <div className="bg-[var(--daybit-subtle)] border-b border-[var(--daybit-border)] text-xs">
         {/* Desktop Toolbar (>= sm) */}
         <div className="hidden sm:flex items-center justify-between gap-3 px-4 py-2">
           {/* Left: 1-Click View Switcher (Today, Cards, Table) + Inline Category Filters */}
@@ -313,7 +318,7 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
                 onClick={() => onSelectCategory('all')}
                 className={`px-2.5 py-1 rounded-full text-xs font-semibold transition-all duration-150 active:scale-95 shrink-0 cursor-pointer ${
                   selectedCategory === 'all'
-                    ? 'bg-emerald-600 text-white shadow-2xs'
+                    ? 'bg-emerald-700 text-white dark:bg-emerald-900 dark:text-emerald-100'
                     : 'bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
                 }`}
               >
@@ -326,7 +331,7 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
                   onClick={() => onSelectCategory(cat)}
                   className={`px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-150 active:scale-95 shrink-0 cursor-pointer ${
                     selectedCategory === cat
-                      ? 'bg-emerald-600 text-white shadow-2xs font-bold'
+                      ? 'bg-emerald-700 text-white dark:bg-emerald-900 dark:text-emerald-100 font-bold'
                       : 'bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
                   }`}
                 >
@@ -417,7 +422,7 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
 
           {/* Sub-row for Month view on mobile: Format Switcher + Lock + Today */}
           {effectiveView !== 'today' && (
-            <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/60 dark:border-slate-800/60">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200/60 dark:border-slate-800/60">
               {/* Calendar vs Table format switch */}
               <div className="flex items-center gap-1 bg-slate-200/80 dark:bg-slate-950 p-0.5 rounded-lg border border-slate-200/80 dark:border-slate-800/80">
                 <button

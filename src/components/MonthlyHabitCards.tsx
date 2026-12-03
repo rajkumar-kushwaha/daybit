@@ -1,4 +1,4 @@
-import { Trash2, Pencil, Flame, Lock, Unlock, Plus } from 'lucide-react';
+import { Check, Trash2, Pencil, Flame, Lock, Unlock, Plus } from 'lucide-react';
 import type { CalendarDay } from '../utils/dateUtils';
 import type { MonthlyAnalytics } from '../utils/habitAnalytics';
 import { HabitIcon } from './HabitIcon';
@@ -49,7 +49,7 @@ export function MonthlyHabitCards({
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
               {(() => {
                 const firstDayOfWeekIndex = days.length > 0 ? (days[0].date.getDay() + 6) % 7 : 0;
                 const totalSlots = firstDayOfWeekIndex + days.length;
@@ -65,12 +65,12 @@ export function MonthlyHabitCards({
                     <div
                       key={`matrix-card-${habit.id}`}
                       data-habit-id={habit.id}
-                      className={`rounded-2xl border p-4 shadow-xs select-none transition-all duration-200 ease-out space-y-3 ${
+                      className={`rounded-xl border p-3.5 sm:p-4 select-none transition-colors space-y-3 ${
                         isReorderMode
                           ? draggedHabitId === habit.id
                             ? 'scale-[1.03] shadow-xl border-indigo-500 bg-indigo-50/90 dark:bg-indigo-950/80 ring-2 ring-indigo-500/50 z-20 transition-transform duration-100'
                             : 'border-indigo-200/90 dark:border-indigo-800/80 bg-white dark:bg-[#121829] shadow-xs'
-                          : 'border-slate-200/90 dark:border-slate-800/90 hover:border-slate-300 dark:hover:border-slate-700/80 bg-white dark:bg-[#121829]'
+                          : 'border-[var(--daybit-border)] bg-[var(--daybit-panel)]'
                       }`}
                     >
                       {/* Card Header: Reorder Handle (in Reorder Mode), Icon, Name, Category, Streak & Actions */}
@@ -194,7 +194,7 @@ export function MonthlyHabitCards({
                           {Array.from({ length: firstDayOfWeekIndex }).map((_, idx) => (
                             <div
                               key={`empty-start-${habit.id}-${idx}`}
-                              className="h-8 sm:h-8.5 rounded-xl pointer-events-none select-none opacity-0"
+                              className="h-8 sm:h-9 rounded-md pointer-events-none select-none opacity-0"
                               aria-hidden="true"
                             />
                           ))}
@@ -210,24 +210,26 @@ export function MonthlyHabitCards({
                                 key={`grid-cell-${habit.id}-${day.dateStr}`}
                                 onClick={() => handleCellClick(habit.id, day, isChecked)}
                                 disabled={isCellDisabled}
-                                className={`h-8 sm:h-8.5 rounded-xl flex flex-col items-center justify-center transition-all duration-150 relative select-none ${
+                                aria-pressed={isChecked}
+                                aria-label={`${habit.name}, ${day.dateStr}`}
+                                aria-current={day.isToday ? 'date' : undefined}
+                                className={`h-8 sm:h-9 rounded-md flex flex-col items-center justify-center transition-colors relative select-none ${day.isToday ? 'ring-1 ring-inset ring-[var(--daybit-progress)]' : ''} ${
                                   isChecked
                                     ? isCellDisabled
-                                      ? 'text-white shadow-xs font-black cursor-not-allowed opacity-95'
-                                      : 'text-white shadow-xs font-black cursor-pointer hover:scale-108 active:scale-95 hover:brightness-110'
+                                      ? 'text-slate-950 dark:text-slate-50 font-semibold cursor-not-allowed'
+                                      : 'text-slate-950 dark:text-slate-50 font-semibold cursor-pointer'
                                     : day.isToday
                                     ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-200 font-black hover:bg-emerald-200/70 dark:hover:bg-emerald-900/50 hover:scale-105 active:scale-95 cursor-pointer'
                                     : day.isFuture
                                     ? 'bg-slate-50/40 dark:bg-slate-900/30 border border-dashed border-slate-200/80 dark:border-slate-800/60 text-slate-400/70 dark:text-slate-600 font-medium cursor-default'
                                     : isLocked
                                     ? 'bg-slate-100/80 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/50 text-slate-500 dark:text-slate-400 font-semibold cursor-not-allowed'
-                                    : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold shadow-2xs hover:border-emerald-500 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/40 hover:text-emerald-700 dark:hover:text-emerald-300 hover:scale-108 active:scale-95 cursor-pointer'
+                                    : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold shadow-2xs hover:border-emerald-500 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/40 hover:text-emerald-700 dark:hover:text-emerald-300 cursor-pointer'
                                 }`}
                                 style={
                                   isChecked
                                     ? {
-                                        backgroundColor: habit.color,
-                                        boxShadow: `0 2px 6px ${habit.color}40`,
+                                        backgroundColor: `color-mix(in srgb, ${habit.color} 25%, var(--daybit-panel))`,
                                       }
                                     : undefined
                                 }
@@ -246,6 +248,7 @@ export function MonthlyHabitCards({
                                 <span className="text-[11px] sm:text-xs font-bold leading-none">
                                   {day.dayNumber}
                                 </span>
+                                {isChecked && <Check className="absolute right-0.5 top-0.5 size-2.5" aria-hidden="true" />}
                               </button>
                             );
                           })}
@@ -254,7 +257,7 @@ export function MonthlyHabitCards({
                           {Array.from({ length: trailingSlots }).map((_, idx) => (
                             <div
                               key={`empty-end-${habit.id}-${idx}`}
-                              className="h-8 sm:h-8.5 rounded-xl pointer-events-none select-none opacity-0"
+                              className="h-8 sm:h-9 rounded-md pointer-events-none select-none opacity-0"
                               aria-hidden="true"
                             />
                           ))}
