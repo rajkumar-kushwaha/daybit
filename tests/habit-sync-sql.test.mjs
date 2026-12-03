@@ -77,6 +77,24 @@ test('migrations and habit RPC preserve history and enforce account boundaries i
 
     await db.exec('reset role');
     await db.exec(await readSql('migrations/20261204000200_require_habit_operations.sql'));
+    await db.exec(await readSql('migrations/20261204000300_explicit_guest_import.sql'));
+    await asUser(owner);
+    const importGuest = async (account, operationId, habits) => db.query(
+      'select public.import_guest_habits($1, $2, $3)', [account, operationId, { kind: 'importGuest', habits }],
+    );
+    const guest = { ...habit, completions: { '2026-12-02': true } };
+    const guestImportId = randomUUID();
+    await assert.rejects(importGuest(returningEmpty, guestImportId, [guest]), { code: '42501' });
+    const existingHabits = (await db.query('select * from public.habits')).rows;
+    await importGuest(owner, guestImportId, [guest]);
+    await importGuest(owner, guestImportId, [guest]);
+    await importGuest(owner, randomUUID(), [guest]);
+    const imported = (await db.query("select * from public.habits where id <> 'water'")).rows;
+    assert.equal(imported.length, 1);
+    assert.deepEqual(imported[0].completions, guest.completions);
+    assert.deepEqual((await db.query("select * from public.habits where id = 'water'")).rows, existingHabits);
+    await mutate(owner, { kind: 'delete', habitId: imported[0].id });
+    await importGuest(owner, guestImportId, [guest]);
     await asUser(owner);
     await assert.rejects(db.query("update public.habits set completions = '{}'"), { code: '42501' });
     await assert.rejects(db.query('delete from public.habits'), { code: '42501' });

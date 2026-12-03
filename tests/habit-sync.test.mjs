@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { applyOperation, emptySyncState, syncHabits, visibleHabits } from '../src/lib/habitSync.ts';
+import { applyOperation, emptySyncState, queueGuestImport, syncHabits, visibleHabits } from '../src/lib/habitSync.ts';
 import { accountSyncStore } from '../src/lib/habitSyncStore.ts';
 
 const monday = '2026-11-30';
@@ -156,4 +156,25 @@ test('accounts have independent queues and a deleted habit stays deleted', async
   assert.equal((await first.read()).pending.length, 0);
   first.close();
   second.close();
+});
+
+test('guest copy is explicit, keeps an empty workspace empty, and survives account switches', async () => {
+  const account = randomUUID();
+  const a = accountSyncStore(account);
+  const b = accountSyncStore(randomUUID());
+  const id = randomUUID();
+  const empty = await a.read();
+  assert.equal(queueGuestImport(empty, [], id), empty);
+  const guest = [{ ...habit, completions: { [monday]: true } }];
+  await a.update((state) => queueGuestImport(state, guest, id));
+  await a.update((state) => queueGuestImport(state, guest, randomUUID()));
+  a.close();
+
+  assert.deepEqual(await b.read(), emptySyncState());
+  const restored = accountSyncStore(account);
+  assert.deepEqual((await restored.read()).pending, [{ id, operation: { kind: 'importGuest', habits: guest } }]);
+  assert.deepEqual(await visible(restored), []);
+  assert.deepEqual(guest[0].completions, { [monday]: true });
+  restored.close();
+  b.close();
 });

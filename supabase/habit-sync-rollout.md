@@ -12,6 +12,12 @@ Run `npm test` with Node 22.6 or newer. The tests use synthetic habits, an in-me
 
 The browser holds signed-in changes by account and retries when the app is open and the account can be authenticated. If two devices disagree on one date, the last new operation applied by PostgreSQL wins. An already acknowledged operation can be delivered again without changing the result.
 
-A newly created cloud account can seed from a known guest workspace. Existing accounts with no habits remain empty. Older browser storage had no account marker, so those records are kept locally and can be downloaded for recovery. Restore ambiguous records only after confirming that they belong to the intended account.
+## Phase 2 guest and account handling
+
+Apply `20261204000300_explicit_guest_import.sql` in staging after the Phase 1 migrations and before releasing the Phase 2 client. The migration adds a copy function and leaves existing habit rows intact. Rehearse copying into both an empty account and an account that already has habits.
+
+The Phase 2 client starts new accounts empty and asks before copying guest data. The explicit copy preserves guest check-ins and adds separate account habits without overwriting existing rows. If Phase 1 already copied an identical habit, the import skips it. The guest workspace stays available after sign-out, and the browser offers one copy per account. Older browser storage has no account marker. Download it for recovery or confirm ownership before copying it. Previously queued Phase 1 operations can still finish normally.
+
+Sign-out applies to this browser. Pending changes stay in the original account’s local queue and resume after signing into that account again. If an offline sign-out cannot clear an expired session, reconnect and retry.
 
 Before a production decision, rehearse real OAuth and Realtime in a separate staging project, including an installed PWA upgrade from the current release. The embedded database tests exercise the SQL and permissions, but they do not run the full Supabase service stack.

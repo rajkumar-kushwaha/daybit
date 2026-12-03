@@ -57,8 +57,11 @@ export const signUpWithEmail = async (email: string, password: string) => {
 };
 
 export const signOut = async () => {
-  const { error } = await supabase.auth.signOut();
-  if (error) throw error;
+  const { error } = await supabase.auth.signOut({ scope: 'local' });
+  if (!error) return;
+  // Auth can clear the browser session even when server revocation fails.
+  const current = await supabase.auth.getSession();
+  if (current.error || current.data.session) throw error;
 };
 
 export const getCurrentUser = async (): Promise<User | null> => {
@@ -111,11 +114,10 @@ export async function fetchCloudHabits(userId: string): Promise<Habit[]> {
 }
 
 export async function sendHabitOperation(accountId: string, entry: QueuedOperation): Promise<'applied' | 'missing'> {
-  const { data, error } = await supabase.rpc('apply_habit_operation', {
-    account_id: accountId,
-    operation_id: entry.id,
-    operation: entry.operation,
-  });
+  const { data, error } = await supabase.rpc(
+    entry.operation.kind === 'importGuest' ? 'import_guest_habits' : 'apply_habit_operation',
+    { account_id: accountId, operation_id: entry.id, operation: entry.operation },
+  );
   if (error) throw error;
   if (data !== 'applied' && data !== 'missing') throw new Error('Unexpected habit sync response');
   return data;

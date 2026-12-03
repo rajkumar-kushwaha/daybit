@@ -1,6 +1,5 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Habit, HabitCategory, MonthSummary } from './types/habit';
-import { getDefaultHabits } from './data/initialHabits';
 import { getDaysForMonth, getMonthName, calculateHabitStreak } from './utils/dateUtils';
 import { Header } from './components/Header';
 import { HabitStats } from './components/HabitStats';
@@ -35,6 +34,8 @@ export default function App() {
   const [user, setUser] = useState<HabitProfile | null>(null);
   const [sessionReady, setSessionReady] = useState(false);
   const [recoveryError, setRecoveryError] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const [signOutNotice, setSignOutNotice] = useState<string>();
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [mobileTab, setMobileTab] = useState<'today' | 'grid' | 'stats'>('today');
 
@@ -80,7 +81,7 @@ export default function App() {
         return true;
       }
       // If user already has stored habits from a prior visit, they are not a first-time user
-      if (LEGACY_STORAGE_KEYS.some((key) => localStorage.getItem(key))) {
+      if ([GUEST_STORAGE_KEY, ...LEGACY_STORAGE_KEYS].some((key) => localStorage.getItem(key))) {
         localStorage.setItem(SETUP_STORAGE_KEY, 'true');
         return true;
       }
@@ -107,7 +108,7 @@ export default function App() {
         // First-time visitor who has never seen the landing page and has no saved habits
         const hasSeenLanding = localStorage.getItem(LANDING_SEEN_KEY) === 'true';
         const hasExistingHabits = Boolean(
-          LEGACY_STORAGE_KEYS.some((key) => localStorage.getItem(key))
+          [GUEST_STORAGE_KEY, ...LEGACY_STORAGE_KEYS].some((key) => localStorage.getItem(key))
         );
         const hasCompletedSetup = localStorage.getItem(SETUP_STORAGE_KEY) === 'true';
 
@@ -172,11 +173,8 @@ export default function App() {
   }, [currentDate, todayDate]);
 
   const [guest, setGuest] = useState(readGuestWorkspace);
-  const cloud = useHabitSync(
-    user?.id,
-    guest.legacySource ? getDefaultHabits() : guest.habits,
-    guest.habits.map((habit) => habit.id),
-  );
+  const storedGuest = useRef(guest);
+  const cloud = useHabitSync(user?.id);
   const habits = user ? cloud.habits : guest.habits;
 
   const todayDay = useMemo(() => days.find((d) => d.isToday), [days]);
@@ -192,13 +190,37 @@ export default function App() {
   const [isReorderMode, setIsReorderMode] = useState(false);
 
   useEffect(() => {
-    if (!sessionReady || user) return;
+    if (guest === storedGuest.current) return;
     try {
       localStorage.setItem(GUEST_STORAGE_KEY, JSON.stringify(guest));
-    } catch (error) {
-      console.error('Error saving guest habits:', error);
+      storedGuest.current = guest;
+    } catch {
+      setAuthBannerError('Guest changes could not be saved on this browser.');
     }
-  }, [guest, sessionReady, user]);
+  }, [guest]);
+
+  useEffect(() => {
+    function onGuestStorage(event: StorageEvent) {
+      if (event.key !== GUEST_STORAGE_KEY || event.newValue === null) return;
+      const workspace = readGuestWorkspace();
+      storedGuest.current = workspace;
+      setGuest(workspace);
+    }
+    window.addEventListener('storage', onGuestStorage);
+    return () => window.removeEventListener('storage', onGuestStorage);
+  }, []);
+
+  useEffect(() => {
+    setEditingHabit(null);
+    setIsAddModalOpen(false);
+    setIsReorderMode(false);
+    setSelectedCategory('all');
+    setRecoveryError(false);
+    if (user?.id) {
+      setSignOutNotice(undefined);
+      setIsAuthModalOpen(false);
+    }
+  }, [user?.id]);
 
   const handleSetupComplete = useCallback(() => {
     setIsSetupComplete(true);
@@ -227,7 +249,7 @@ export default function App() {
 
       if (errorDesc) {
         console.error('OAuth return error:', errorDesc);
-        setAuthBannerError(decodeURIComponent(errorDesc.replace(/\+/g, ' ')));
+        setAuthBannerError(errorDesc);
         // Clean URL so the error param is not stuck on subsequent reloads
         window.history.replaceState({}, document.title, window.location.pathname);
         setIsAuthChecking(false);
@@ -381,14 +403,32 @@ export default function App() {
     });
   };
 
+  const pending = cloud.state?.pending.some((entry) => entry.operation.kind !== 'initialize');
+
   const handleSignOut = async () => {
+    if (isSigningOut) return;
+    if (pending && !window.confirm('Sign out of this browser? Unsynced changes will stay here and resume syncing when you sign back into this account.')) return;
+
+    setIsSigningOut(true);
     try {
       await signOut();
       saveHabitProfile(null);
       setUser(null);
+      setSignOutNotice('Signed out of this browser. You are now in your guest workspace.');
     } catch {
-      setAuthBannerError('Could not sign out. Please try again.');
+      setAuthBannerError('Could not sign out. Reconnect and try again.');
+    } finally {
+      setIsSigningOut(false);
     }
+  };
+
+  const handleGuestImport = async () => {
+    if (!user || guest.habits.length === 0) return;
+    const account = user.email || user.user_metadata?.full_name || 'this account';
+    const message = guest.legacySource
+      ? `Copy these older habits to ${account}? Continue only if the habits belong to you. Existing account habits will be kept.`
+      : `Copy your guest habits and check-ins to ${account}? Existing account habits and the guest copy will be kept.`;
+    if (window.confirm(message)) await cloud.importGuest(guest.habits);
   };
 
   const handlePrevMonth = () => {
@@ -409,11 +449,11 @@ export default function App() {
     setGuest((current) => ({ ...current, habits: newHabits }));
   };
 
-  const pending = cloud.state?.pending.some((entry) => entry.operation.kind !== 'initialize');
   const syncMessage = cloud.error ?? (pending && !cloud.syncing
     ? 'Changes are saved on this device and will sync when connected.'
     : cloud.offline ? 'Offline. Showing habits saved on this device.' : undefined);
-  const canRecoverLegacy = Boolean(user && guest.legacySource);
+  const canRecoverLegacy = guest.legacySource;
+  const canImportGuest = Boolean(user && cloud.state && guest.habits.length && !cloud.state.guestImportRequested);
 
   // Show smooth loading state while completing OAuth token exchange
   if (isAuthChecking || !sessionReady) {
@@ -550,17 +590,33 @@ export default function App() {
             )}
           </div>
         )}
-        {canRecoverLegacy && (
+        {!user && signOutNotice && (
+          <div role="status" className="rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-700">
+            {signOutNotice}{' '}
+            <button type="button" className="underline" onClick={() => setSignOutNotice(undefined)}>Dismiss</button>
+          </div>
+        )}
+        {(canRecoverLegacy || canImportGuest) && (
           <div className="rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-700">
-            Older browser data is available as a recovery copy.{' '}
-            <button type="button" className="underline" onClick={() => {
-              try {
-                downloadLegacyBackup(guest.habits);
-                setRecoveryError(false);
-              } catch {
-                setRecoveryError(true);
-              }
-            }}>Download backup</button>
+            {canImportGuest && (
+              <div>
+                {guest.legacySource ? 'Older habits on this browser can be copied to your account.' : 'Copy the habits and check-ins from this browser’s guest workspace to your account.'}{' '}
+                <button type="button" className="underline" onClick={handleGuestImport}>Copy to account</button>
+              </div>
+            )}
+            {canRecoverLegacy && (
+              <div>
+                Older browser data is available as a recovery copy.{' '}
+                <button type="button" className="underline" onClick={() => {
+                  try {
+                    downloadLegacyBackup(guest.habits);
+                    setRecoveryError(false);
+                  } catch {
+                    setRecoveryError(true);
+                  }
+                }}>Download backup</button>
+              </div>
+            )}
             {recoveryError && <p role="status">Browser storage is unavailable. The backup could not be opened.</p>}
           </div>
         )}

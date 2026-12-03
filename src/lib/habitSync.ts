@@ -3,7 +3,7 @@ import type { Habit } from '../types/habit';
 type HabitDetails = Omit<Habit, 'completions'>;
 
 export type HabitOperation =
-  | { kind: 'initialize'; habits: Habit[] }
+  | { kind: 'initialize' | 'importGuest'; habits: Habit[] }
   | { kind: 'checkin'; habitId: string; date: string; completed: boolean }
   | { kind: 'create'; habit: HabitDetails }
   | { kind: 'edit'; habitId: string; habit: HabitDetails }
@@ -19,6 +19,7 @@ export interface SyncState {
   revision: number;
   pending: QueuedOperation[];
   initialized: boolean;
+  guestImportRequested?: boolean;
   missingHabit: boolean;
   order: string[];
 }
@@ -37,9 +38,19 @@ export interface SyncStore {
   update(change: (state: SyncState) => SyncState): Promise<SyncState>;
 }
 
+export function queueGuestImport(state: SyncState, habits: Habit[], id: string): SyncState {
+  if (state.guestImportRequested || habits.length === 0) return state;
+  return {
+    ...state,
+    guestImportRequested: true,
+    pending: [...state.pending, { id, operation: { kind: 'importGuest', habits } }],
+  };
+}
+
 export function applyOperation(habits: Habit[], operation: HabitOperation): Habit[] {
   switch (operation.kind) {
     case 'initialize':
+    case 'importGuest':
       return habits;
     case 'create':
       return habits.some((habit) => habit.id === operation.habit.id)

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { syncHabits, visibleHabits } from '../lib/habitSync';
+import { queueGuestImport, syncHabits, visibleHabits } from '../lib/habitSync';
 import type { HabitOperation, SyncState } from '../lib/habitSync';
 import { accountSyncStore } from '../lib/habitSyncStore';
 import { fetchCloudHabits, sendHabitOperation, supabase } from '../lib/supabase';
@@ -12,9 +12,7 @@ type Controller = {
   retry: () => void;
 };
 
-export function useHabitSync(accountId: string | undefined, initialHabits: Habit[], initialOrder: string[]) {
-  const initial = useRef({ habits: initialHabits, order: initialOrder });
-  initial.current = { habits: initialHabits, order: initialOrder };
+export function useHabitSync(accountId: string | undefined) {
   const controller = useRef<Controller>();
   const [view, setView] = useState<{ accountId: string; state: SyncState }>();
   const [activity, setActivity] = useState<{
@@ -85,12 +83,10 @@ export function useHabitSync(accountId: string | undefined, initialHabits: Habit
       void run();
     }
 
-    const seed = initial.current;
     const ready = store.update((state) => state.initialized ? state : {
       ...state,
       initialized: true,
-      order: seed.order,
-      pending: [{ id: crypto.randomUUID(), operation: { kind: 'initialize', habits: seed.habits } }, ...state.pending],
+      pending: [{ id: crypto.randomUUID(), operation: { kind: 'initialize', habits: [] } }, ...state.pending],
     });
 
     function onStorageError() {
@@ -179,6 +175,9 @@ export function useHabitSync(accountId: string | undefined, initialHabits: Habit
         order: operation.kind === 'create' ? [operation.habit.id, ...current.order] : current.order,
       } : current;
     }),
+    importGuest: (habits: Habit[]) => currentController()?.change((current) =>
+      queueGuestImport(current, habits, crypto.randomUUID()),
+    ),
     reorder: (order: string[]) => currentController()?.change((current) => ({ ...current, order })),
     dismissMissing: () => currentController()?.change((current) => ({ ...current, missingHabit: false })),
     retry: () => currentController()?.retry(),
