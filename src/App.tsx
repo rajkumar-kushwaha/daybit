@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Habit, HabitCategory, MonthSummary } from './types/habit';
-import { getDaysForMonth, getMonthName, calculateHabitStreak } from './utils/dateUtils';
+import { Habit, HabitCategory } from './types/habit';
+import { getCalendarDay, getDaysForMonth, getMonthName, localDateKey } from './utils/dateUtils';
+import { calculateHabitStreak, calculateMonthlyAnalytics } from './utils/habitAnalytics';
 import { Header } from './components/Header';
 import { HabitStats } from './components/HabitStats';
 import { HabitGrid } from './components/HabitGrid';
@@ -132,37 +133,35 @@ export default function App() {
   // Navigation month state — starts at the real current month
   const [currentDate, setCurrentDate] = useState<Date>(() => new Date());
 
-  // Auto-refresh todayDate and currentDate at local midnight
+  // An installed app can sleep through midnight. Refresh its calendar on resume.
   useEffect(() => {
-    const scheduleRefresh = () => {
+    let previous = new Date();
+    let timer: ReturnType<typeof setTimeout>;
+
+    function refreshCalendar() {
+      clearTimeout(timer);
       const now = new Date();
-      const midnight = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate() + 1,
-        0, 0, 0, 0
-      );
-      const msUntilMidnight = midnight.getTime() - now.getTime();
+      if (localDateKey(previous) !== localDateKey(now)) {
+        const previousMonth = previous.getMonth();
+        const previousYear = previous.getFullYear();
+        setTodayDate(new Date(now.getFullYear(), now.getMonth(), now.getDate()));
+        setCurrentDate((selected) =>
+          selected.getMonth() === previousMonth && selected.getFullYear() === previousYear ? now : selected,
+        );
+      }
+      previous = now;
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      timer = setTimeout(refreshCalendar, midnight.getTime() - now.getTime() + 100);
+    }
 
-      const timer = setTimeout(() => {
-        const newToday = new Date();
-        setTodayDate(new Date(newToday.getFullYear(), newToday.getMonth(), newToday.getDate()));
-        // If the user hasn't manually navigated away from the current month,
-        // slide currentDate forward with the real date so the grid stays on today's month.
-        setCurrentDate((prev) => {
-          const prevKey = `${prev.getFullYear()}-${prev.getMonth()}`;
-          const nowKey  = `${now.getFullYear()}-${now.getMonth()}`;
-          // Only auto-advance if still on the same month as before midnight
-          return prevKey === nowKey ? newToday : prev;
-        });
-        scheduleRefresh(); // reschedule for next midnight
-      }, msUntilMidnight + 100); // +100ms safety buffer
-
-      return timer;
+    refreshCalendar();
+    window.addEventListener('focus', refreshCalendar);
+    document.addEventListener('visibilitychange', refreshCalendar);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('focus', refreshCalendar);
+      document.removeEventListener('visibilitychange', refreshCalendar);
     };
-
-    const timer = scheduleRefresh();
-    return () => clearTimeout(timer);
   }, []);
 
   // Calendar days for the currently selected month.
@@ -176,12 +175,6 @@ export default function App() {
   const storedGuest = useRef(guest);
   const cloud = useHabitSync(user?.id);
   const habits = user ? cloud.habits : guest.habits;
-
-  const todayDay = useMemo(() => days.find((d) => d.isToday), [days]);
-  const todayCompletedCount = useMemo(() => {
-    if (!todayDay) return 0;
-    return habits.filter((h) => h.completions[todayDay.dateStr]).length;
-  }, [todayDay, habits]);
 
   // Category filter state
   const [selectedCategory, setSelectedCategory] = useState('all');
@@ -296,47 +289,23 @@ export default function App() {
     return habits.filter((habit) => habit.category === selectedCategory);
   }, [habits, selectedCategory]);
 
-  // Compute month summary statistics
-  const summary: MonthSummary = useMemo(() => {
-    const totalPossible = habits.length * days.length;
-    let totalLogged = 0;
-    let perfectDaysCount = 0;
-    let maxCompleted = 0;
-    let bestDayNum: number | null = null;
-
-    days.forEach((day) => {
-      const dayCompleted = habits.filter((h) => h.completions[day.dateStr]).length;
-      totalLogged += dayCompleted;
-      if (habits.length > 0 && dayCompleted === habits.length) {
-        perfectDaysCount++;
-      }
-      if (dayCompleted > maxCompleted) {
-        maxCompleted = dayCompleted;
-        bestDayNum = day.dayNumber;
-      }
-    });
-
-    const completionRate = totalPossible > 0 ? Math.round((totalLogged / totalPossible) * 100) : 0;
-
-    return {
-      totalLogged,
-      totalPossible,
-      completionRate,
-      bestDay: bestDayNum ? `Day ${bestDayNum}` : null,
-      perfectDaysCount,
-      currentActiveHabits: habits.length,
-    };
-  }, [habits, days]);
-
-  // Best streak across all habits
-  const bestStreak = useMemo(() => {
-    let max = 0;
-    habits.forEach((h) => {
-      const s = calculateHabitStreak(h.completions);
-      if (s.longest > max) max = s.longest;
-    });
-    return max;
-  }, [habits]);
+  const todayDay = useMemo(() => getCalendarDay(todayDate), [todayDate]);
+  const todayMonthDays = useMemo(
+    () => getDaysForMonth(todayDate.getFullYear(), todayDate.getMonth(), todayDate),
+    [todayDate],
+  );
+  const analytics = useMemo(() => calculateMonthlyAnalytics(days, filteredHabits), [days, filteredHabits]);
+  const todayMonthAnalytics = useMemo(
+    () => days.some((day) => day.isToday) ? analytics : calculateMonthlyAnalytics(todayMonthDays, filteredHabits),
+    [days, analytics, todayMonthDays, filteredHabits],
+  );
+  const todayProgress = todayMonthAnalytics.daily[todayDay.dayNumber - 1];
+  const streaks = useMemo(
+    () => new Map(filteredHabits.map((habit) => [habit.id, calculateHabitStreak(habit, todayDate)])),
+    [filteredHabits, todayDate],
+  );
+  const bestStreak = Math.max(0, ...Array.from(streaks.values(), ({ longest }) => longest));
+  const gridAnalytics = { analytics, todayDay, todayMonthAnalytics, todayMonthDays, streaks };
 
   // Handlers
   const handleToggleHabit = async (habitId: string, dateStr: string): Promise<boolean> => {
@@ -632,6 +601,7 @@ export default function App() {
               <HabitGrid
                 habits={filteredHabits}
                 days={days}
+                {...gridAnalytics}
                 onToggleHabit={handleToggleHabit}
                 onEditHabit={(habit) => setEditingHabit(habit)}
                 onDeleteHabit={handleDeleteHabit}
@@ -654,6 +624,7 @@ export default function App() {
               <HabitGrid
                 habits={filteredHabits}
                 days={days}
+                {...gridAnalytics}
                 onToggleHabit={handleToggleHabit}
                 onEditHabit={(habit) => setEditingHabit(habit)}
                 onDeleteHabit={handleDeleteHabit}
@@ -686,10 +657,10 @@ export default function App() {
               </div>
 
               {/* 4 KPI Cards */}
-              <HabitStats summary={summary} monthName={monthName} />
+              <HabitStats summary={analytics.summary} monthName={monthName} />
 
               {/* Analytics Line & Bar Charts */}
-              <HabitChart days={days} habits={filteredHabits} />
+              <HabitChart analytics={analytics} habits={filteredHabits} />
 
               {/* Sync Status Badge */}
               <div className="bg-white dark:bg-[#0f1422] rounded-xl p-3 border border-slate-200/90 dark:border-slate-800/90 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2 shadow-2xs">
@@ -718,6 +689,7 @@ export default function App() {
           <HabitGrid
             habits={filteredHabits}
             days={days}
+            {...gridAnalytics}
             onToggleHabit={handleToggleHabit}
             onEditHabit={(habit) => setEditingHabit(habit)}
             onDeleteHabit={handleDeleteHabit}
@@ -743,10 +715,10 @@ export default function App() {
             </div>
 
             {/* 4 Unified KPI Performance Cards */}
-            <HabitStats summary={summary} monthName={monthName} />
+            <HabitStats summary={analytics.summary} monthName={monthName} />
 
             {/* Analytics Line & Bar Charts */}
-            <HabitChart days={days} habits={filteredHabits} />
+            <HabitChart analytics={analytics} habits={filteredHabits} />
           </div>
 
           {/* Pro-Tips & Footer Notes */}
@@ -783,8 +755,8 @@ export default function App() {
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
         onOpenAddModal={() => setIsAddModalOpen(true)}
-        todayCompletedCount={todayCompletedCount}
-        totalHabitsCount={habits.length}
+        todayCompletedCount={todayProgress.count}
+        totalHabitsCount={todayProgress.eligible}
       />
 
       {/* Modal for Creating New Habit */}

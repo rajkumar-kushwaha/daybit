@@ -19,12 +19,18 @@ import {
   ArrowUpDown,
 } from 'lucide-react';
 import { Habit, HabitCategory } from '../types/habit';
-import { CalendarDay, calculateHabitStreak } from '../utils/dateUtils';
+import type { CalendarDay } from '../utils/dateUtils';
+import type { HabitStreak, MonthlyAnalytics } from '../utils/habitAnalytics';
 import { HabitIcon } from './HabitIcon';
 
 interface HabitGridProps {
   habits: Habit[];
   days: CalendarDay[];
+  analytics: MonthlyAnalytics;
+  todayDay: CalendarDay;
+  todayMonthAnalytics: MonthlyAnalytics;
+  todayMonthDays: CalendarDay[];
+  streaks: Map<string, HabitStreak>;
   onToggleHabit: (habitId: string, dateStr: string) => Promise<boolean>;
   onEditHabit?: (habit: Habit) => void;
   onDeleteHabit: (habitId: string) => void;
@@ -46,6 +52,11 @@ const ACCOUNTABILITY_LOCK_KEY = 'daybit_accountability_lock_v1';
 export const HabitGrid: React.FC<HabitGridProps> = ({
   habits,
   days,
+  analytics,
+  todayDay,
+  todayMonthAnalytics,
+  todayMonthDays,
+  streaks,
   onToggleHabit,
   onEditHabit,
   onDeleteHabit,
@@ -259,8 +270,7 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
   const tableContainerRef = useRef<HTMLDivElement>(null);
   const todayThRef = useRef<HTMLTableCellElement>(null);
 
-  // Today day object if current month contains today
-  const todayDay = days.find((d) => d.isToday);
+  const monthContainsToday = days.some((day) => day.isToday);
 
   // Table horizontal scroll metrics
   const [tableScrollState, setTableScrollState] = useState({
@@ -309,12 +319,12 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
   useEffect(() => {
     if (effectiveView === 'table') {
       const timer = setTimeout(() => {
-        if (todayDay) scrollToToday('smooth');
+        if (monthContainsToday) scrollToToday('smooth');
         updateTableScrollMetrics();
       }, 250);
       return () => clearTimeout(timer);
     }
-  }, [days, todayDay, effectiveView]);
+  }, [days, monthContainsToday, effectiveView]);
 
   useEffect(() => {
     const handleResize = () => updateTableScrollMetrics();
@@ -336,22 +346,9 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
     });
   };
 
-  // Calculate daily totals for formula summary row
-  const dailyTotals = days.map((day) => {
-    const completedCount = habits.filter((h) => h.completions[day.dateStr]).length;
-    const percentage = habits.length > 0 ? Math.round((completedCount / habits.length) * 100) : 0;
-    return {
-      dateStr: day.dateStr,
-      count: completedCount,
-      percentage,
-      isPerfect: completedCount === habits.length && habits.length > 0,
-    };
-  });
-
-  // Calculate today completed count for the Today tab badge
-  const todayCompletedCount = todayDay
-    ? habits.filter((h) => h.completions[todayDay.dateStr]).length
-    : 0;
+  const dailyTotals = analytics.daily;
+  const { count: todayCompletedCount, eligible: todayEligibleCount, percentage: todayPercentage } =
+    todayMonthAnalytics.daily[todayDay.dayNumber - 1];
 
   return (
     <div className="bg-white dark:bg-[#0f1422] rounded-2xl border border-slate-200/80 dark:border-slate-800/80 shadow-xs overflow-hidden transition-colors duration-200">
@@ -380,9 +377,9 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
               >
                 <ListChecks className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                 <span>Today</span>
-                {todayDay && (
+                {todayEligibleCount > 0 && (
                   <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300">
-                    {todayCompletedCount}/{habits.length}
+                    {todayCompletedCount}/{todayEligibleCount}
                   </span>
                 )}
               </button>
@@ -484,7 +481,7 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
               )}
             </button>
 
-            {todayDay && effectiveView === 'table' && (
+            {monthContainsToday && effectiveView === 'table' && (
               <button
                 type="button"
                 onClick={() => scrollToToday('smooth')}
@@ -564,7 +561,7 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
 
               {/* Right: Today Centering + Lock Toggle */}
               <div className="flex items-center gap-1.5">
-                {todayDay && effectiveView === 'table' && (
+                {monthContainsToday && effectiveView === 'table' && (
                   <button
                     type="button"
                     onClick={() => scrollToToday('smooth')}
@@ -600,7 +597,6 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
       ───────────────────────────────────────────────────────────── */}
       {effectiveView === 'today' ? (
         <div className="p-3.5 sm:p-6 space-y-3">
-          {todayDay ? (
             <>
               {/* Daily Hero Banner */}
               <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-500/10 via-teal-500/5 to-transparent dark:from-emerald-950/40 dark:via-teal-950/20 dark:to-transparent border border-emerald-500/20 dark:border-emerald-800/40 p-4 sm:p-5 shadow-xs">
@@ -609,23 +605,23 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
                     <p className="text-[11px] font-extrabold uppercase tracking-widest text-emerald-700 dark:text-emerald-400">
                       {todayDay.fullDayName} · {todayDay.dateStr}
                     </p>
-                    {todayCompletedCount === habits.length && habits.length > 0 ? (
+                    {todayCompletedCount === todayEligibleCount && todayEligibleCount > 0 ? (
                       <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white mt-0.5 tracking-tight flex items-center gap-1.5">
                         <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 stroke-[2.5] inline-block shrink-0" />
                         <span>All Done Today!</span>
                       </h3>
                     ) : (
                       <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white mt-0.5 tracking-tight">
-                        {habits.length - todayCompletedCount} {habits.length - todayCompletedCount === 1 ? 'habit' : 'habits'} remaining
+                        {todayEligibleCount - todayCompletedCount} {todayEligibleCount - todayCompletedCount === 1 ? 'habit' : 'habits'} remaining
                       </h3>
                     )}
                   </div>
                   <div className="text-right shrink-0">
                     <span className="text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400">
-                      {habits.length > 0 ? Math.round((todayCompletedCount / habits.length) * 100) : 0}%
+                      {todayPercentage ?? 0}%
                     </span>
                     <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
-                      {todayCompletedCount} of {habits.length} done
+                      {todayCompletedCount} of {todayEligibleCount} done
                     </p>
                   </div>
                 </div>
@@ -635,7 +631,7 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
                   <div
                     className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-500 ease-out shadow-xs shadow-emerald-500/50"
                     style={{
-                      width: `${habits.length > 0 ? Math.round((todayCompletedCount / habits.length) * 100) : 0}%`,
+                      width: `${todayPercentage ?? 0}%`,
                     }}
                   />
                 </div>
@@ -688,9 +684,9 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
                 <div className="space-y-2.5">
                   {habits.map((habit) => {
                     const isChecked = Boolean(habit.completions[todayDay.dateStr]);
-                    const streak = calculateHabitStreak(habit.completions);
-                    const completedDaysInMonth = days.filter((d) => habit.completions[d.dateStr]).length;
-                    const target = habit.targetPerMonth || days.length;
+                    const streak = streaks.get(habit.id)?.current ?? 0;
+                    const completedDaysInMonth = todayMonthAnalytics.completedByHabit.get(habit.id) ?? 0;
+                    const target = habit.targetPerMonth || todayMonthDays.length;
 
                     return (
                       <div
@@ -806,10 +802,10 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
 
                         {/* Right: Streak & Actions (Edit + Delete) */}
                         <div className="flex items-center gap-1.5 shrink-0">
-                          {streak.current > 0 && (
+                          {streak > 0 && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-200/80 dark:border-amber-800/60 shadow-2xs">
                               <Flame className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-                              <span>{streak.current}d</span>
+                              <span>{streak}d</span>
                             </span>
                           )}
 
@@ -851,11 +847,6 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
                 </div>
               )}
             </>
-          ) : (
-            <div className="text-center py-12 text-slate-500 dark:text-slate-400 text-sm">
-              The currently selected month does not contain today's date.
-            </div>
-          )}
         </div>
       ) : effectiveView === 'cards' ? (
         /* ─────────────────────────────────────────────────────────────
@@ -912,9 +903,9 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
                     const trailingSlots = (7 - (totalSlots % 7)) % 7;
 
                     return habits.map((habit) => {
-                      const completedDaysInMonth = days.filter((d) => habit.completions[d.dateStr]).length;
+                      const completedDaysInMonth = analytics.completedByHabit.get(habit.id) ?? 0;
                       const target = habit.targetPerMonth || days.length;
-                      const streak = calculateHabitStreak(habit.completions);
+                      const streak = streaks.get(habit.id)?.current ?? 0;
                       const completionPercentage = Math.min(Math.round((completedDaysInMonth / target) * 100), 100);
 
                       return (
@@ -983,10 +974,10 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
 
                             {/* Streak, Edit & Delete */}
                             <div className="flex items-center gap-1 shrink-0">
-                              {streak.current > 0 && (
+                              {streak > 0 && (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-200/80 dark:border-amber-800/60 shadow-2xs">
                                   <Flame className="w-3 h-3 fill-amber-500 text-amber-500" />
-                                  <span>{streak.current}d</span>
+                                  <span>{streak}d</span>
                                 </span>
                               )}
                               {onEditHabit && (
@@ -1299,10 +1290,10 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
                 </tr>
               ) : (
                 habits.map((habit, rowIndex) => {
-                  const completedDaysInMonth = days.filter((d) => habit.completions[d.dateStr]).length;
+                  const completedDaysInMonth = analytics.completedByHabit.get(habit.id) ?? 0;
                   const target = habit.targetPerMonth || days.length;
                   const completionPercentage = Math.min(Math.round((completedDaysInMonth / target) * 100), 100);
-                  const streak = calculateHabitStreak(habit.completions);
+                  const streak = streaks.get(habit.id)?.current ?? 0;
 
                   return (
                     <tr
@@ -1468,7 +1459,7 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
                       <td className="sm:sticky sm:right-[68px] sm:z-10 bg-white dark:bg-[#0f1422] group-hover:bg-slate-50 dark:group-hover:bg-[#182032] px-2 py-2 text-center font-mono w-[66px] min-w-[66px] max-w-[66px] border-l border-slate-200/80 dark:border-slate-800 transition-colors duration-150 ease-in-out">
                         <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200/70 dark:border-amber-700/60 shadow-2xs">
                           <Flame className="w-3 h-3 text-amber-500 fill-amber-500" />
-                          <span>{streak.current}</span>
+                          <span>{streak}</span>
                         </div>
                       </td>
 
@@ -1540,7 +1531,7 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
                         }`}
                       >
                         <div className="w-full h-8 flex items-center justify-center">
-                          {stat.count}
+                          {stat.eligible > 0 ? stat.count : '—'}
                         </div>
                       </td>
                     ))}
@@ -1575,13 +1566,13 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
                             ? 'text-emerald-700 dark:text-emerald-400 font-bold'
                             : days[i].isToday
                             ? 'text-emerald-600 dark:text-emerald-400 font-bold'
-                            : stat.percentage > 0
+                            : (stat.percentage ?? 0) > 0
                             ? 'text-slate-600 dark:text-slate-300'
                             : 'text-slate-400 dark:text-slate-600'
                         }`}
                       >
                         <div className="w-full h-7 flex items-center justify-center">
-                          {stat.percentage}%
+                          {stat.percentage === null ? '—' : `${stat.percentage}%`}
                         </div>
                       </td>
                     ))}

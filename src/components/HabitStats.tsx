@@ -86,7 +86,7 @@ export const HabitStats: React.FC<HabitStatsProps> = ({ summary, monthName }) =>
         </div>
         <div className="mt-3.5 sm:mt-4 text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 font-medium whitespace-nowrap overflow-hidden">
           <Award className="w-3 h-3 text-amber-500 dark:text-amber-400 shrink-0" />
-          <span className="truncate">{summary.bestDay ? `Peak: ${summary.bestDay}` : 'All complete'}</span>
+          <span className="truncate">{summary.bestDay ? `Peak: ${summary.bestDay}` : 'No check-ins'}</span>
         </div>
       </div>
 

@@ -156,7 +156,7 @@ export const Header: React.FC<HeaderProps> = ({
               )}
 
               {/* Streak Pill */}
-              <div className="inline-flex h-7 items-center gap-1 px-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 text-xs font-bold">
+              <div title="Best streak to date" className="inline-flex h-7 items-center gap-1 px-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 text-xs font-bold">
                 <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
                 <span>{bestStreak}d</span>
               </div>
@@ -453,7 +453,7 @@ export const Header: React.FC<HeaderProps> = ({
             )}
 
             {/* Streak Counter Pill */}
-            <div className="inline-flex h-8 items-center gap-1.5 px-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 text-xs font-semibold shadow-2xs">
+            <div title="Best streak to date" className="inline-flex h-8 items-center gap-1.5 px-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 text-xs font-semibold shadow-2xs">
               <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500 animate-pulse" />
               <span className="font-extrabold text-amber-950 dark:text-amber-100">{bestStreak}d</span>
             </div>

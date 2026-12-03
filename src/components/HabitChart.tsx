@@ -11,19 +11,12 @@ import {
   CartesianGrid,
   Cell,
 } from 'recharts';
-import { Habit } from '../types/habit';
+import type { Habit } from '../types/habit';
+import type { MonthlyAnalytics } from '../utils/habitAnalytics';
 import { TrendingUp, BarChart2 } from 'lucide-react';
 
-interface DayEntry {
-  dateStr: string;
-  dayNumber: number;
-  dayOfWeek: string;
-  isToday: boolean;
-  isWeekend: boolean;
-}
-
 interface HabitChartProps {
-  days: DayEntry[];
+  analytics: MonthlyAnalytics;
   habits: Habit[];
 }
 
@@ -50,7 +43,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   Lifestyle: '#ec4899',
 };
 
-const HabitChart: React.FC<HabitChartProps> = ({ days, habits }) => {
+const HabitChart: React.FC<HabitChartProps> = ({ analytics, habits }) => {
   // Track screen width for responsive recharts dimensions
   const [isMobile, setIsMobile] = useState(false);
 
@@ -61,27 +54,14 @@ const HabitChart: React.FC<HabitChartProps> = ({ days, habits }) => {
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
-  // ── 1. Daily completion % (line chart) ────────────────────────────────────
-  const dailyData = useMemo(() =>
-    days.map((day) => {
-      const completed = habits.filter((h) => h.completions[day.dateStr]).length;
-      const total = habits.length;
-      const percentage = total > 0 ? Math.round((completed / total) * 100) : 0;
-      return { day: day.dayNumber, percentage, dateStr: day.dateStr };
-    }),
-    [days, habits]
-  );
-
-  // ── 2. Per-habit total completions (bar chart) ────────────────────
   const habitBarData = useMemo(() =>
-    habits.map((h) => ({
-      name: h.name,
-      emoji: h.emoji,
-      completions: Object.values(h.completions).filter(Boolean).length,
-      target: h.targetPerMonth ?? days.length,
-      category: h.category,
+    habits.filter((habit) => analytics.completedByHabit.has(habit.id)).map((habit) => ({
+      id: habit.id,
+      name: habit.name,
+      category: habit.category,
+      completions: analytics.completedByHabit.get(habit.id) ?? 0,
     })).sort((a, b) => b.completions - a.completions),
-    [habits, days.length]
+    [analytics, habits],
   );
 
   if (!habits.length) return null;
@@ -102,7 +82,7 @@ const HabitChart: React.FC<HabitChartProps> = ({ days, habits }) => {
         <div style={{ height: isMobile ? 180 : 220 }}>
           <ResponsiveContainer width="100%" height="100%">
             <LineChart
-              data={dailyData}
+              data={analytics.daily}
               margin={{ top: 5, right: 10, left: isMobile ? -25 : -10, bottom: 0 }}
             >
               <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" className="dark:stroke-slate-800" />
@@ -179,9 +159,9 @@ const HabitChart: React.FC<HabitChartProps> = ({ days, habits }) => {
                 }}
               />
               <Bar dataKey="completions" radius={[0, 6, 6, 0]}>
-                {habitBarData.map((entry, index) => (
+                {habitBarData.map((entry) => (
                   <Cell
-                    key={`cell-${index}`}
+                    key={entry.id}
                     fill={CATEGORY_COLORS[entry.category] ?? '#10b981'}
                   />
                 ))}
@@ -191,7 +171,7 @@ const HabitChart: React.FC<HabitChartProps> = ({ days, habits }) => {
         </div>
         {/* Legend */}
         <div className="flex flex-wrap gap-2.5 sm:gap-3 mt-3.5 pt-3 border-t border-slate-100 dark:border-slate-800">
-          {Object.entries(CATEGORY_COLORS).map(([cat, color]) => (
+          {Object.entries(CATEGORY_COLORS).filter(([category]) => habitBarData.some((habit) => habit.category === category)).map(([cat, color]) => (
             <span key={cat} className="flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
               <span className="w-2.5 h-2.5 rounded-full inline-block shrink-0" style={{ backgroundColor: color }} />
               {cat}
