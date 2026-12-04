@@ -1,4 +1,6 @@
-# Phase 1 habit sync
+# Habit sync and data recovery
+
+Use the [release checklist](../docs/release-checklist.md) for the ordered staging, production, and rollback procedure.
 
 Run `npm test` with Node 22.6 or newer. The tests use synthetic habits, an in-memory IndexedDB implementation, and an embedded PostgreSQL instance. They make no requests to Supabase. Run `npm run build` to type-check and build the app.
 
