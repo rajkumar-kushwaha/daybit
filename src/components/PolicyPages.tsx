@@ -15,6 +15,10 @@ const privacy = [
     text: 'Reminders use this device’s local clock while Daybit is open. Device notifications require browser permission. If you send a bug report or feature request, Daybit stores the message, submission time, and associated account for authorized maintainers to review. A report does not automatically include habit history.',
   },
   {
+    title: 'Service usage statistics',
+    text: 'When you use the signed-in tracker online, Daybit records your account and UTC day, plus whether you opened a weekly review, yearly heatmap, or Focus mode, or requested a data export that day. This does not include habit names, email addresses, or the contents of exports. Daybit uses these records to calculate overall activity and retention. Records older than the 90-day reporting window are pruned on later activity, and account deletion removes your usage records from the active database.',
+  },
+  {
     title: 'Downloads, recovery, and deletion',
     text: 'Settings lets you download your workspace as CSV or JSON. Older browser habit data may be available through a separate recovery download. You can delete guest habit data on this browser, clear synced habits while keeping your account, or delete your Daybit account and submitted feedback. Other devices may retain cached copies until they reconnect or you clear their site data. Files you downloaded remain wherever you saved them.',
   },

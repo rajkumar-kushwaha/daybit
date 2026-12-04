@@ -8,6 +8,7 @@ import { Header } from './components/Header';
 import { TrackerAnalytics } from './components/TrackerAnalytics';
 import { TrackerDialog } from './components/TrackerDialog';
 import { HabitExportControls } from './components/HabitExportControls';
+import { useDaybitActivity } from './hooks/useDaybitActivity';
 import { useDailyReminder } from './hooks/useDailyReminder';
 import type { HabitExportFormat } from './utils/habitExport';
 import { downloadHabitExport } from './utils/habitExport';
@@ -243,6 +244,7 @@ export default function App() {
     return habits.filter((habit) => habit.category === selectedCategory);
   }, [habits, selectedCategory]);
 
+  const recordActivity = useDaybitActivity(user?.id, sessionReady && !isAuthChecking && !showLandingPage);
   const todayDay = useMemo(() => getCalendarDay(todayDate), [todayDate]);
   const reminder = useDailyReminder(user?.id, sessionReady && !isAuthChecking && isSetupComplete && !showLandingPage &&
     habits.some((habit) => !habit.completions[todayDay.dateStr]));
@@ -290,11 +292,14 @@ export default function App() {
   const analyticsProps = {
     month: monthName,
     year: currentDate.getFullYear(),
-    analytics, habits, filteredHabits, today: todayDate,
+    analytics, habits, filteredHabits, today: todayDate, recordActivity,
   };
 
   const canExport = !user || Boolean(cloud.state?.revision);
-  const exportHabits = (format: HabitExportFormat) => downloadHabitExport(habits, format, todayDay.dateStr);
+  const exportHabits = (format: HabitExportFormat) => {
+    downloadHabitExport(habits, format, todayDay.dateStr);
+    recordActivity('data_export');
+  };
   const pendingCount = cloud.state?.pending.filter((entry) => entry.operation.kind !== 'initialize').length ?? 0;
   const accountStatus = !user ? 'Guest mode'
     : cloud.offline ? 'Offline'
@@ -438,7 +443,7 @@ export default function App() {
         onToggleReorderMode={() => setIsReorderMode((prev) => !prev)}
         isReorderMode={isReorderMode}
         onOpenLanding={() => setShowLandingPage(true)}
-        onOpenFocus={() => setDialog('focus')}
+        onOpenFocus={() => { setDialog('focus'); recordActivity('focus_mode'); }}
         onOpenExport={() => setDialog('export')}
       />
 
