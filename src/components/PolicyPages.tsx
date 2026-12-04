@@ -1,76 +1,174 @@
+import { useEffect } from 'react';
+import type { ReactNode } from 'react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { DaybitBrand } from './DaybitBrand';
 import { useTheme } from '../hooks/useTheme';
+import './policy-pages.css';
 
-const privacy = [
+type PolicySection = {
+  id: string;
+  title: string;
+  paragraphs: ReactNode[];
+};
+
+const privacy: PolicySection[] = [
   {
-    title: 'Guest and account data',
-    text: 'Guest habits, check-ins, appearance, and reminder preferences are saved in your browser. Daybit keeps a local account cache and a queue of unsynced changes so signed-in tracking can work offline. Daybit also stores sign-in information needed to keep your account available on this device.',
+    id: 'browser-storage',
+    title: 'Guest use and browser storage',
+    paragraphs: [
+      'You can track habits without signing in. Guest habit details and check-ins stay in the browser where you entered them. DAYBIT also uses browser storage for settings such as theme and reminders, and caches app files so it can open offline after an initial online visit.',
+      'Clearing site data can remove guest habits, local settings, cached app files, and changes that have not synced. If you sign in later, DAYBIT only copies your guest habits into your account when you choose to import them.',
+    ],
   },
   {
-    title: 'Sign-in and synchronization',
-    text: 'Signing in uses Google and Supabase Auth. Daybit can display the name and email address supplied by your Google account. Supabase stores the habits and history in your Daybit account, along with synchronization records used to avoid applying the same change twice. You choose whether to copy guest habits into the account.',
+    id: 'account-and-sync',
+    title: 'Google sign-in and Supabase sync',
+    paragraphs: [
+      'DAYBIT uses Google for sign-in and Supabase Auth to manage your DAYBIT session. Your account has an identifier, and DAYBIT can display the name and email address supplied through sign-in. Your browser stores session information and a limited profile so it can recognize your account on this device.',
+      'Supabase stores the habits and check-ins you sync, along with records that help prevent duplicate changes. DAYBIT keeps an account-specific copy and pending changes in the browser so you can check in offline. Changes sync when the app reconnects and can access your account.',
+    ],
   },
   {
+    id: 'product-analytics',
+    title: 'Product analytics',
+    paragraphs: [
+      'When you use the signed-in tracker online, DAYBIT records your account ID and the day in UTC. The same daily record tracks whether you opened the weekly review, yearly heatmap, or Focus mode, or requested a habit export. Guest activity is outside this product analytics system.',
+      'Authorized founder accounts can see totals for registrations, activity, retention, habits and check-ins, and use of those features. The activity record contains no email addresses, habit names, or export contents. The analytics database prunes records outside its 90-day window when new activity is processed. Deleting your account removes your activity records from the active database.',
+    ],
+  },
+  {
+    id: 'reminders-and-feedback',
     title: 'Reminders and feedback',
-    text: 'Reminders use this device’s local clock while Daybit is open. Device notifications require browser permission. If you send a bug report or feature request, Daybit stores the message, submission time, and associated account for authorized maintainers to review. A report does not automatically include habit history.',
+    paragraphs: [
+      'Reminders run while DAYBIT is open and use your device’s local time. Device notifications require browser permission.',
+      'If you submit a bug report or feature request, DAYBIT stores the report type, message, submission time, and your account ID. Authorized maintainers can read the message. DAYBIT does not attach habit history to a report automatically. Leave passwords and private habit details out of your message.',
+    ],
   },
   {
-    title: 'Service usage statistics',
-    text: 'When you use the signed-in tracker online, Daybit records your account and UTC day, plus whether you opened a weekly review, yearly heatmap, or Focus mode, or requested a data export that day. This does not include habit names, email addresses, or the contents of exports. Daybit uses these records to calculate overall activity and retention. Records older than the 90-day reporting window are pruned on later activity, and account deletion removes your usage records from the active database.',
+    id: 'export-and-deletion',
+    title: 'Exporting and deleting your data',
+    paragraphs: [
+      'In Settings, open Data & Sync to download the current workspace’s habits and check-ins as CSV or JSON. Signed-in exports use the account data available on this device. If DAYBIT finds older browser habit data, it may also offer a separate recovery download.',
+      'Under Privacy & Security, guests can delete browser habit data. Signed-in users can clear synced habits and check-ins while keeping the account and submitted feedback, or delete the account. Account deletion removes the DAYBIT account, synced habit history, submitted feedback, and activity records from the active database. Guest data remains separate.',
+      'Another device may still hold an offline copy until it reconnects or its site data is cleared. Files you downloaded remain wherever you saved them.',
+    ],
   },
   {
-    title: 'Downloads, recovery, and deletion',
-    text: 'Settings lets you download your workspace as CSV or JSON. Older browser habit data may be available through a separate recovery download. You can delete guest habit data on this browser, clear synced habits while keeping your account, or delete your Daybit account and submitted feedback. Other devices may retain cached copies until they reconnect or you clear their site data. Files you downloaded remain wherever you saved them.',
+    id: 'service-providers',
+    title: 'Service providers and stored copies',
+    paragraphs: [
+      'The website is delivered through a hosting service. Your browser may request fonts from Google Fonts. Google handles the Google sign-in step, and Supabase handles DAYBIT authentication and cloud data.',
+      'Account and habit deletion apply to the active DAYBIT database. Hosting and database services may keep operational logs or backup copies under their own retention settings.',
+    ],
   },
   {
-    title: 'Services and retention',
-    text: 'Daybit is delivered by its hosting provider. The browser may request fonts from Google Fonts. Google handles Google sign-in, and Supabase handles Daybit accounts and sync. Deletion removes the applicable records from the active Daybit database. Hosting or database backups and operational logs may persist according to the providers’ retention settings.',
-  },
-  {
-    title: 'Questions',
-    text: 'Use Settings → Feedback to send a question about Daybit’s data handling. Leave passwords and private habit details out of your message.',
+    id: 'privacy-questions',
+    title: 'Questions about your data',
+    paragraphs: [
+      'If you have a DAYBIT account, open Help & Feedback in Settings to send a message. This form requires you to be signed in.',
+    ],
   },
 ];
 
-const terms = [
+const terms: PolicySection[] = [
   {
-    title: 'Using Daybit',
-    text: 'Daybit helps you organize habits and record your own check-ins. It is currently free to use in guest mode or with an optional account. Use Daybit lawfully and respect other users’ accounts and data.',
+    id: 'using-daybit',
+    title: 'Using DAYBIT',
+    paragraphs: [
+      'DAYBIT is a habit tracker for recording routines and checking your progress. You can use it for free as a guest or sign in to sync your habits. Use DAYBIT lawfully and respect other people’s accounts and data.',
+    ],
   },
   {
-    title: 'Your account and information',
-    text: 'Use an account you control and protect access to your device and Google sign-in. Daybit uses the information you provide to run the tracker and review feedback as described in the Privacy Policy.',
+    id: 'accounts-and-devices',
+    title: 'Accounts and shared devices',
+    paragraphs: [
+      'Use a Google account you control. Protect access to your Google sign-in and to any device that holds your DAYBIT data. On a shared device, sign out when you finish. Signing out does not clear guest habits or every copy stored by the browser.',
+      <>The <a href="/privacy">Privacy Policy</a> explains how DAYBIT handles account information, browser storage, sync, and product analytics.</>,
+    ],
   },
   {
-    title: 'Availability and copies of your data',
-    text: 'Access depends on your device, browser, and the services Daybit uses. Browser storage can be cleared, and offline changes sync when the app can reconnect. Use Settings to download a copy of history you want to keep. Deleting your habits or account is permanent in the active Daybit database.',
+    id: 'offline-and-sync',
+    title: 'Offline access and sync',
+    paragraphs: [
+      'Open DAYBIT online first so your browser can prepare it for offline use. Offline access depends on the app files and habit data saved on that device. Signing in and syncing also depend on an internet connection and the services DAYBIT uses.',
+      'Keep the browser’s site data in place until pending changes have synced if you want those changes to reach your account. Clearing site data can remove unsynced changes and guest history.',
+    ],
   },
   {
-    title: 'Feedback',
-    text: 'You can submit bug reports and feature requests in Settings. A submission can help maintainers improve Daybit. It does not guarantee a reply, fix, or future feature.',
+    id: 'keeping-and-removing-data',
+    title: 'Keeping or removing your data',
+    paragraphs: [
+      'You can export habits and check-ins as CSV or JSON from Data & Sync in Settings. Save a copy before deleting anything you want to keep. An export contains the habit data available to the current workspace on this device.',
+      'Use Privacy & Security in Settings to delete guest habit data, clear synced habits while keeping your account, or delete the DAYBIT account. DAYBIT asks you to confirm destructive actions. Deleted records cannot be restored through the app.',
+    ],
+  },
+  {
+    id: 'feedback-and-help',
+    title: 'Feedback and help',
+    paragraphs: [
+      'Signed-in users can report a bug or request a feature from Help & Feedback in Settings. Your message helps maintainers understand the issue. A submission does not guarantee a reply, a fix, or a new feature.',
+    ],
   },
 ];
+
+const updated = '2026-12-04';
 
 export function PolicyPages({ page }: { page: 'privacy' | 'terms' }) {
   useTheme();
-  const title = page === 'privacy' ? 'Privacy Policy' : 'Terms of Use';
+  const isPrivacy = page === 'privacy';
+  const title = isPrivacy ? 'Privacy Policy' : 'Terms of Service';
+  const sections = isPrivacy ? privacy : terms;
+  const otherTitle = isPrivacy ? 'Terms of Service' : 'Privacy Policy';
+  const otherUrl = isPrivacy ? '/terms' : '/privacy';
+
+  useEffect(() => {
+    document.title = `${title} · DAYBIT`;
+  }, [title]);
+
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8 sm:px-8 sm:py-12">
-      <nav aria-label="Daybit" className="mb-8 flex flex-wrap items-center justify-between gap-3">
-        <a href="/" aria-label="Daybit home"><DaybitBrand /></a>
-        <a href={page === 'privacy' ? '/terms' : '/privacy'} className="daybit-secondary">
-          {page === 'privacy' ? 'Terms of Use' : 'Privacy Policy'}
-        </a>
-      </nav>
-      <article className="daybit-panel space-y-5 p-5 sm:p-8">
-        <h1 className="daybit-section-title">{title}</h1>
-        {(page === 'privacy' ? privacy : terms).map(({ title: section, text }) => (
-          <section key={section} className="space-y-2 border-t border-[var(--daybit-border)] pt-4">
-            <h2 className="text-base font-semibold">{section}</h2>
-            <p className="text-sm leading-relaxed text-[var(--daybit-muted)]">{text}</p>
-          </section>
-        ))}
-      </article>
-    </main>
+    <div className="policy-page" id="policy-top">
+      <a className="sr-only focus:not-sr-only policy-skip" href="#policy-content">Skip to content</a>
+      <header className="policy-header">
+        <nav className="policy-shell" aria-label="DAYBIT">
+          <a href="/" aria-label="Daybit home"><DaybitBrand compact /></a>
+          <a className="policy-back" href="/"><ArrowLeft size={16} aria-hidden="true" /> Back to DAYBIT</a>
+        </nav>
+      </header>
+      <main className="policy-shell policy-main" id="policy-content" tabIndex={-1}>
+        <header className="policy-intro">
+          <h1>{title}</h1>
+          <p>{isPrivacy ? 'How DAYBIT handles your information, where it’s stored, and what you can control.' : 'What to know about using DAYBIT, syncing your habits, and keeping a copy of your history.'}</p>
+          <dl className="policy-dates">
+            <div><dt>Effective date</dt><dd>Pending publication</dd></div>
+            <div><dt>Last updated</dt><dd><time dateTime={updated}>December 4, 2026</time></dd></div>
+          </dl>
+        </header>
+        <div className="policy-grid">
+          <nav className="policy-contents" aria-labelledby="policy-contents-title">
+            <h2 id="policy-contents-title">On this page</h2>
+            <ol>
+              {sections.map(({ id, title: label }, index) => (
+                <li key={id}><a href={`#${id}`}><span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>{label}</a></li>
+              ))}
+            </ol>
+            <a className="policy-other" href={otherUrl}>{otherTitle}<ArrowRight size={15} aria-hidden="true" /></a>
+          </nav>
+          <article className="policy-article" aria-label={title}>
+            {sections.map(({ id, title: label, paragraphs }, index) => (
+              <section key={id} aria-labelledby={id}>
+                <h2 id={id} tabIndex={-1}><span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>{label}</h2>
+                {paragraphs.map((paragraph, paragraphIndex) => <p key={paragraphIndex}>{paragraph}</p>)}
+              </section>
+            ))}
+          </article>
+        </div>
+      </main>
+      <footer className="policy-footer">
+        <nav className="policy-shell" aria-label="Footer">
+          <a href="/"><DaybitBrand compact /></a>
+          <div><a href="/privacy" aria-current={isPrivacy ? 'page' : undefined}>Privacy Policy</a><a href="/terms" aria-current={!isPrivacy ? 'page' : undefined}>Terms of Service</a><a href="#policy-top">Back to top</a></div>
+        </nav>
+      </footer>
+    </div>
   );
 }
