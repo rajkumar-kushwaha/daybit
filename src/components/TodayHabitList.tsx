@@ -20,7 +20,6 @@ export function TodayHabitList({
   streaks,
   isReorderMode,
   canReorder,
-  draggedHabitId,
   handleExitReorderMode,
   handlePointerDown,
   handleReorderKey,
@@ -92,14 +91,12 @@ export function TodayHabitList({
                       if (isReorderMode) return;
                       handleCellClick(habit.id, todayDay, isChecked);
                     }}
-                    className={`group relative flex items-center justify-between gap-3 px-3 py-3 sm:px-4 sm:py-3.5 rounded-2xl border select-none transition-all duration-200 ease-out ${
+                    className={`group relative flex items-center justify-between gap-3 px-3 py-3 sm:px-4 sm:py-3.5 rounded-2xl border select-none duration-200 ease-out ${
                       isReorderMode
-                        ? draggedHabitId === habit.id
-                          ? 'scale-[1.03] shadow-xl border-indigo-500 bg-indigo-50/90 dark:bg-indigo-950/80 ring-2 ring-indigo-500/50 z-20 transition-transform duration-100'
-                          : 'border-indigo-200/90 dark:border-indigo-800/80 bg-white dark:bg-[#121829] shadow-xs'
+                        ? 'habit-sortable bg-[var(--daybit-panel)] border-[var(--daybit-border)]'
                         : isChecked
-                        ? 'bg-emerald-50/80 dark:bg-emerald-950/35 border-emerald-300/70 dark:border-emerald-800/60 shadow-xs shadow-emerald-500/5 hover:bg-emerald-50 dark:hover:bg-emerald-950/45 hover:border-emerald-400 cursor-pointer'
-                        : 'bg-[var(--daybit-panel)] border-[var(--daybit-border)] hover:border-emerald-600 cursor-pointer'
+                        ? 'transition-all bg-emerald-50/80 dark:bg-emerald-950/35 border-emerald-300/70 dark:border-emerald-800/60 shadow-xs shadow-emerald-500/5 hover:bg-emerald-50 dark:hover:bg-emerald-950/45 hover:border-emerald-400 cursor-pointer'
+                        : 'transition-all bg-[var(--daybit-panel)] border-[var(--daybit-border)] hover:border-emerald-600 cursor-pointer'
                     }`}
                   >
                     {/* Left: Reorder Handle (when in Reorder Mode) OR Circle Checkbox (Normal) + Icon + Name */}
@@ -110,12 +107,6 @@ export function TodayHabitList({
                           habit={habit}
                           handlePointerDown={handlePointerDown}
                           handleReorderKey={handleReorderKey}
-                          iconClassName="w-4 h-4"
-                          className={`touch-none cursor-grab active:cursor-grabbing w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-all shrink-0 select-none ${
-                            draggedHabitId === habit.id
-                              ? 'bg-indigo-600 text-white shadow-md scale-110'
-                              : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200/90 dark:border-slate-700/90'
-                          }`}
                         />
                       ) : (
                         /* ── NORMAL MODE: Circle Checkbox ── */

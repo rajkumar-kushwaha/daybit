@@ -1,5 +1,31 @@
 import type { Habit } from '../types/habit';
 
+export interface HabitSlot {
+  id: string;
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+export function findHabitDropTarget(
+  slots: HabitSlot[],
+  draggedId: string,
+  centerX: number,
+  centerY: number,
+  multiColumn: boolean,
+): HabitSlot | undefined {
+  // Use the destination's inner half. A small reversal near an edge should
+  // leave the current order alone, even during a neighbor's animation.
+  return slots.find(({ id, left, right, top, bottom }) => {
+    if (id === draggedId) return false;
+    const insetX = multiColumn ? (right - left) / 4 : 0;
+    const insetY = (bottom - top) / 4;
+    return (!multiColumn || (centerX >= left + insetX && centerX <= right - insetX))
+      && centerY >= top + insetY && centerY <= bottom - insetY;
+  });
+}
+
 export function moveHabit(habits: Habit[], fromId: string, toId: string): Habit[] {
   const from = habits.findIndex(({ id }) => id === fromId);
   const to = habits.findIndex(({ id }) => id === toId);

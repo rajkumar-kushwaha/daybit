@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-export function FeedbackForm({ accountId, offline }: { accountId: string | undefined; offline: boolean }) {
+export function FeedbackForm({ accountId, offline, onSignIn }: { accountId: string | undefined; offline: boolean; onSignIn: () => void }) {
   const [kind, setKind] = useState<'bug' | 'feature'>('bug');
   const [message, setMessage] = useState('');
   const [status, setStatus] = useState<string>();
@@ -25,37 +25,39 @@ export function FeedbackForm({ accountId, offline }: { accountId: string | undef
   }
 
   return (
-    <section aria-labelledby="settings-feedback" className="space-y-2.5 border-t border-[var(--daybit-border)] py-4">
-      <h3 id="settings-feedback" className="text-base font-semibold tracking-tight">Feedback</h3>
-      {!accountId ? <p className="text-sm text-[var(--daybit-muted)]">Sign in above to report a bug or request a feature.</p> : (
-        <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void send(); }}>
-          <p className="text-sm text-[var(--daybit-muted)]">Feedback goes to the Daybit maintainers. Leave out passwords and private habit details.</p>
-          <label className="flex flex-wrap items-center gap-2 text-sm">
-            Type
-            <select className="daybit-secondary" value={kind} disabled={busy} onChange={(event) => setKind(event.target.value === 'feature' ? 'feature' : 'bug')}>
-              <option value="bug">Bug report</option>
-              <option value="feature">Feature request</option>
-            </select>
-          </label>
-          <label className="block text-sm">
-            Message
-            <textarea
-              className="mt-1 block min-h-24 w-full rounded-lg border border-[var(--daybit-border)] bg-[var(--daybit-panel)] p-2.5"
-              value={message}
-              minLength={10}
-              maxLength={2000}
-              required
-              disabled={busy}
-              onChange={(event) => setMessage(event.target.value)}
-            />
-          </label>
-          {offline && <p className="text-sm">Reconnect to send feedback.</p>}
-          <button type="submit" disabled={busy || offline || message.trim().length < 10} className="daybit-secondary disabled:opacity-50">
-            {busy ? 'Sending…' : 'Send feedback'}
-          </button>
-          {status && <p role="status" className="break-words text-sm">{status}</p>}
-        </form>
-      )}
-    </section>
+    !accountId ? (
+      <div>
+        <p className="text-sm leading-6 text-[var(--daybit-muted)]">Sign in to report a bug or request a feature.</p>
+        <button type="button" onClick={onSignIn} className="daybit-secondary mt-4 min-h-11">Sign In</button>
+      </div>
+    ) : (
+      <form className="max-w-xl space-y-4" onSubmit={(event) => { event.preventDefault(); void send(); }}>
+        <p className="text-sm leading-6 text-[var(--daybit-muted)]">Feedback goes to the Daybit maintainers. Leave out passwords and private habit details.</p>
+        <label className="block text-sm font-medium">
+          Type
+          <select className="daybit-secondary mt-1.5 block min-h-11 w-full text-base sm:w-auto" value={kind} disabled={busy} onChange={(event) => setKind(event.target.value === 'feature' ? 'feature' : 'bug')}>
+            <option value="bug">Bug report</option>
+            <option value="feature">Feature request</option>
+          </select>
+        </label>
+        <label className="block text-sm font-medium">
+          Message
+          <textarea
+            className="mt-1.5 block min-h-28 w-full rounded-lg border border-[var(--daybit-border)] bg-[var(--daybit-panel)] p-2.5 text-base font-normal"
+            value={message}
+            minLength={10}
+            maxLength={2000}
+            required
+            disabled={busy}
+            onChange={(event) => setMessage(event.target.value)}
+          />
+        </label>
+        {offline && <p role="status" className="text-sm text-[var(--daybit-muted)]">Reconnect to send feedback.</p>}
+        <button type="submit" disabled={busy || offline || message.trim().length < 10} className="daybit-primary min-h-11 disabled:opacity-50">
+          {busy ? 'Sending…' : 'Send feedback'}
+        </button>
+        {status && <p role="status" className="break-words text-sm">{status}</p>}
+      </form>
+    )
   );
 }

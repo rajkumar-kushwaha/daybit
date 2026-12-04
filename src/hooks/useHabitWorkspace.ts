@@ -172,8 +172,8 @@ export function useHabitWorkspace(onAccountReady: () => void) {
 
   const handleReorderHabits = (reorderedHabits: Habit[]) => {
     const ids = reorderedHabits.map((habit) => habit.id);
-    if (user) cloud.reorder(ids);
-    else setGuest((current) => {
+    if (user) return cloud.reorder(ids) ?? Promise.resolve(false);
+    setGuest((current) => {
       const byId = new Map(current.habits.map((habit) => [habit.id, habit]));
       const order = mergeHabitOrder(current.habits, ids);
       return { ...current, habits: order.map((id) => byId.get(id)!) };

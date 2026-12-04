@@ -16,7 +16,6 @@ export function MonthlyHabitCards({
   streaks,
   isReorderMode,
   canReorder,
-  draggedHabitId,
   handleExitReorderMode,
   handlePointerDown,
   handleReorderKey,
@@ -67,9 +66,7 @@ export function MonthlyHabitCards({
                       data-habit-id={habit.id}
                       className={`rounded-xl border p-3.5 sm:p-4 select-none transition-colors space-y-3 ${
                         isReorderMode
-                          ? draggedHabitId === habit.id
-                            ? 'scale-[1.03] shadow-xl border-indigo-500 bg-indigo-50/90 dark:bg-indigo-950/80 ring-2 ring-indigo-500/50 z-20 transition-transform duration-100'
-                            : 'border-indigo-200/90 dark:border-indigo-800/80 bg-white dark:bg-[#121829] shadow-xs'
+                          ? 'habit-sortable border-[var(--daybit-border)] bg-[var(--daybit-panel)]'
                           : 'border-[var(--daybit-border)] bg-[var(--daybit-panel)]'
                       }`}
                     >
@@ -82,12 +79,6 @@ export function MonthlyHabitCards({
                               habit={habit}
                               handlePointerDown={handlePointerDown}
                               handleReorderKey={handleReorderKey}
-                              iconClassName="w-3.5 h-3.5"
-                              className={`touch-none cursor-grab active:cursor-grabbing p-1.5 rounded-lg transition-all shrink-0 select-none ${
-                                draggedHabitId === habit.id
-                                  ? 'bg-indigo-600 text-white shadow-md scale-110'
-                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200/80 dark:border-slate-700/80'
-                              }`}
                             />
                           )}
                           <div

@@ -23,7 +23,6 @@ export function HabitSpreadsheet({
   habits,
   streaks,
   canReorder,
-  draggedHabitId,
   handleExitReorderMode,
   handlePointerDown,
   handleReorderKey,
@@ -172,10 +171,10 @@ export function HabitSpreadsheet({
                 <tr
                   key={habit.id}
                   data-habit-id={habit.id}
-                  className={`transition-all duration-200 ease-out divide-x divide-slate-200/70 dark:divide-slate-800/80 group ${
-                    draggedHabitId === habit.id
-                      ? 'bg-indigo-100/90 dark:bg-indigo-950/80 shadow-md ring-2 ring-indigo-500/40 z-20'
-                      : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40'
+                  className={`divide-x divide-slate-200/70 dark:divide-slate-800/80 group ${
+                    canReorder
+                      ? 'habit-sortable bg-[var(--daybit-panel)]'
+                      : 'transition-all duration-200 ease-out hover:bg-slate-50/80 dark:hover:bg-slate-800/40'
                   }`}
                 >
                   {/* Sticky Habit Label Cell */}
@@ -191,12 +190,6 @@ export function HabitSpreadsheet({
                           habit={habit}
                           handlePointerDown={handlePointerDown}
                           handleReorderKey={handleReorderKey}
-                          iconClassName="w-3.5 h-3.5"
-                          className={`touch-none cursor-grab active:cursor-grabbing p-1 rounded-md transition-all shrink-0 select-none ${
-                            draggedHabitId === habit.id
-                              ? 'bg-indigo-600 text-white shadow-sm scale-110'
-                              : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200/80 dark:border-slate-700/80'
-                          }`}
                         />
                       ) : (
                         <span className="text-slate-400 dark:text-slate-500 font-mono text-[10px] w-3 text-right font-medium hidden sm:inline-block">

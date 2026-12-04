@@ -91,6 +91,49 @@ html {
   overscroll-behavior-y: none;
 }
 
+.habit-reorder-grid {
+  overflow-anchor: none;
+}
+
+.habit-reorder-handle {
+  cursor: grab;
+  touch-action: none;
+}
+
+.habit-sortable {
+  transition: box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.habit-sortable[data-habit-dragging],
+.habit-sortable[data-habit-settling] {
+  position: relative;
+  z-index: 12;
+}
+
+.habit-sortable[data-habit-dragging] {
+  border-color: color-mix(in srgb, var(--daybit-progress) 42%, var(--daybit-border));
+  box-shadow: 0 4px 12px rgb(0 0 0 / 16%);
+  cursor: grabbing;
+}
+
+[data-habit-dragging] .habit-reorder-handle {
+  background: var(--daybit-subtle);
+  cursor: grabbing;
+}
+
+@media (pointer: coarse) {
+  .habit-reorder-handle {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .habit-sortable {
+    transition: none;
+  }
+}
+
 /* Native View Transitions API for theme expansion */
 ::view-transition-old(root),
 ::view-transition-new(root) {

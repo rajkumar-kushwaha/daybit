@@ -8,23 +8,21 @@ export interface HabitReorderHandlers {
 
 interface HandleProps extends HabitReorderHandlers {
   habit: { id: string; name: string };
-  className: string;
-  iconClassName: string;
 }
 
-export function HabitReorderHandle({ habit, className, iconClassName, handlePointerDown, handleReorderKey }: HandleProps) {
+export function HabitReorderHandle({ habit, handlePointerDown, handleReorderKey }: HandleProps) {
   return (
     <button
       type="button"
       title="Drag or press Up and Down to reorder"
       aria-label={`Reorder ${habit.name}`}
       aria-keyshortcuts="ArrowUp ArrowDown"
-      className={`${className} focus-visible:ring-2 focus-visible:ring-indigo-500`}
+      className="habit-reorder-handle grid size-9 shrink-0 select-none place-items-center rounded-lg text-[var(--daybit-muted)] hover:bg-[var(--daybit-subtle)] hover:text-[var(--daybit-text)]"
       onClick={(event) => event.stopPropagation()}
       onPointerDown={(event) => handlePointerDown(event, habit.id)}
       onKeyDown={(event) => handleReorderKey(event, habit.id)}
     >
-      <GripVertical className={iconClassName} />
+      <GripVertical size={17} strokeWidth={2} aria-hidden="true" />
     </button>
   );
 }

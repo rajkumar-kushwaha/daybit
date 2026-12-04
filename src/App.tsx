@@ -40,7 +40,7 @@ const LANDING_SEEN_KEY = 'daybit_landing_seen_v1';
 
 export default function App() {
   // ── Theme State ──
-  const { theme, toggleTheme } = useTheme();
+  const { theme, setTheme, toggleTheme } = useTheme();
 
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [launchTab] = useState(() => shortcutTab(window.location.search));
@@ -598,12 +598,12 @@ export default function App() {
         </TrackerDialog>
       )}
       {dialog === 'settings' && (
-        <TrackerDialog title="Settings" onClose={closeTrackerDialog} wide>
-          <Suspense fallback={<p role="status">Loading settings…</p>}>
+        <TrackerDialog title="Settings" onClose={closeTrackerDialog} settings>
+          <Suspense fallback={<p className="p-6 text-sm text-[var(--daybit-muted)]" role="status">Loading settings…</p>}>
             <Settings
               user={user}
               theme={theme}
-              onThemeChange={(selection) => { if (theme !== selection) toggleTheme(); }}
+              onThemeChange={setTheme}
               onSignIn={() => {
                 setDialog(null);
                 setIsAuthModalOpen(true);

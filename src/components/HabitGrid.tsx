@@ -26,7 +26,7 @@ interface HabitGridProps {
   onToggleHabit: (habitId: string, dateStr: string) => Promise<boolean>;
   onEditHabit?: (habit: Habit) => void;
   onDeleteHabit: (habitId: string) => void;
-  onReorderHabits?: (reorderedHabits: Habit[]) => void;
+  onReorderHabits?: (reorderedHabits: Habit[]) => void | Promise<boolean>;
   isReorderMode?: boolean;
   onExitReorderMode?: () => void;
   categories: HabitCategory[];
@@ -102,8 +102,6 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
   };
 
   const gridRef = useRef<HTMLDivElement>(null);
-  const { draggedHabitId, handlePointerDown, handleReorderKey, announcement } =
-    useHabitReorder(habits, gridRef, onReorderHabits);
 
   // Resolve current effective view
   const effectiveView: HabitViewMode = (() => {
@@ -114,6 +112,8 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
     }
     return internalView;
   })();
+  const { displayedHabits, handlePointerDown, handleReorderKey, announcement } =
+    useHabitReorder(habits, gridRef, effectiveView, Boolean(isReorderMode && onReorderHabits), onReorderHabits);
 
   const handleSelectView = (view: HabitViewMode) => {
     setInternalView(view);
@@ -241,7 +241,7 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
   };
 
   const viewProps = {
-    habits, streaks, isReorderMode, draggedHabitId, handleExitReorderMode,
+    habits: displayedHabits, streaks, isReorderMode, handleExitReorderMode,
     handlePointerDown, handleReorderKey, handleCellClick, onEditHabit, onDeleteHabit, onOpenAddModal,
     canReorder: Boolean(isReorderMode && onReorderHabits),
   };
@@ -249,7 +249,7 @@ export const HabitGrid: React.FC<HabitGridProps> = ({
     todayMonthAnalytics.daily[todayDay.dayNumber - 1];
 
   return (
-    <div ref={gridRef} className="daybit-panel min-w-0 overflow-hidden">
+    <div ref={gridRef} className={`daybit-panel min-w-0 overflow-hidden ${isReorderMode ? 'habit-reorder-grid' : ''}`}>
       <span className="sr-only" role="status">{announcement}</span>
       {/* ─────────────────────────────────────────────────────────────
           STREAMLINED GRID TOOLBAR (VIEW SWITCHER + CATEGORIES + LOCK)
