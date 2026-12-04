@@ -16,6 +16,7 @@ export interface QueuedOperation {
 
 export interface SyncState {
   snapshot: Habit[];
+  epoch?: number;
   revision: number;
   pending: QueuedOperation[];
   initialized: boolean;
@@ -82,9 +83,24 @@ export function visibleHabits(state: SyncState): Habit[] {
   return [...habits].sort((a, b) => (positions.get(a.id) ?? Infinity) - (positions.get(b.id) ?? Infinity));
 }
 
+export interface CloudWorkspace {
+  epoch: number;
+  habits: Habit[];
+}
+
+export function resetSyncState(state: SyncState, epoch: number, snapshot: Habit[] = []): SyncState {
+  return {
+    ...emptySyncState(),
+    initialized: true,
+    epoch,
+    snapshot,
+    revision: state.revision + 1,
+  };
+}
+
 export interface SyncTransport {
-  send(entry: QueuedOperation): Promise<'applied' | 'missing'>;
-  fetch(): Promise<Habit[]>;
+  send(entry: QueuedOperation, epoch: number): Promise<'applied' | 'missing' | 'reset'>;
+  fetch(): Promise<CloudWorkspace>;
 }
 
 export async function syncHabits(
@@ -97,20 +113,24 @@ export async function syncHabits(
     const before = await store.read();
     if (!active()) return;
     const entry = before.pending[0];
-    const outcome = entry ? await transport.send(entry) : undefined;
+    const outcome = entry ? await transport.send(entry, before.epoch ?? 0) : undefined;
     if (!active()) return;
 
     // Fetch canonical data even after a duplicate acknowledgment. An older
     // operation may have been superseded since it was originally applied.
-    const snapshot = await transport.fetch();
+    const remote = await transport.fetch();
     if (!active()) return;
+    if (remote.epoch < (before.epoch ?? 0) || (outcome === 'reset' && remote.epoch === (before.epoch ?? 0))) {
+      throw new Error('Account data version could not be reconciled');
+    }
     const after = await store.update((state) => {
       if (!active() || state.revision !== before.revision || state.pending[0]?.id !== entry?.id) {
         return state;
       }
+      if (remote.epoch > (state.epoch ?? 0)) return resetSyncState(state, remote.epoch, remote.habits);
       return {
         ...state,
-        snapshot,
+        snapshot: remote.habits,
         revision: state.revision + 1,
         pending: entry ? state.pending.slice(1) : state.pending,
         missingHabit: state.missingHabit || outcome === 'missing',

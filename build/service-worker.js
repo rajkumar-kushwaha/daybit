@@ -29,7 +29,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   const appNavigation = event.request.mode === 'navigate'
-    && (url.pathname === '/' || url.pathname === '/index.html');
+    && ['/', '/index.html', '/privacy', '/privacy/', '/terms', '/terms/'].includes(url.pathname);
   if (!appNavigation && !precached.has(url.pathname)) return;
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);

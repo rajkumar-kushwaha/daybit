@@ -5,6 +5,8 @@ import { isReminderTime } from '../utils/dailyReminder';
 import type { ReminderSettings } from '../utils/dailyReminder';
 import type { HabitExportFormat } from '../utils/habitExport';
 import { HabitExportControls } from './HabitExportControls';
+import { PrivacyControls } from './PrivacyControls';
+import { FeedbackForm } from './FeedbackForm';
 
 interface SettingsProps {
   user: HabitProfile | null;
@@ -24,6 +26,8 @@ interface SettingsProps {
   syncStatus: string;
   pendingCount: number;
   onRetrySync: () => void;
+  offline: boolean;
+  onDelete: (kind: 'guest' | 'data' | 'account', phrase: string) => Promise<void>;
 }
 
 const section = 'min-w-0 space-y-2.5 border-t border-[var(--daybit-border)] py-4';
@@ -32,7 +36,7 @@ const heading = 'text-base font-semibold tracking-tight';
 export function Settings({
   user, theme, onThemeChange, onSignIn, onSignOut, accountError,
   reminder, reminderError, reminderDue, onReminderChange, installed, onInstall,
-  exportReady, onExport, syncStatus, pendingCount, onRetrySync,
+  exportReady, onExport, syncStatus, pendingCount, onRetrySync, offline, onDelete,
 }: SettingsProps) {
   const [notificationMessage, setNotificationMessage] = useState<string>();
   const [requestingPermission, setRequestingPermission] = useState(false);
@@ -161,6 +165,8 @@ export function Settings({
         {user && pendingCount > 0 && <p className="text-sm">{pendingCount} {pendingCount === 1 ? 'change' : 'changes'} waiting to sync</p>}
         {user && <button type="button" className="daybit-secondary" onClick={onRetrySync}>Retry sync</button>}
       </section>
+      <PrivacyControls signedIn={Boolean(user)} accountReady={exportReady} offline={offline} onDelete={onDelete} />
+      <FeedbackForm key={user?.id ?? 'guest'} accountId={user?.id} offline={offline} />
     </div>
   );
 }

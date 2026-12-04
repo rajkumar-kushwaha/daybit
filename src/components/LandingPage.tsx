@@ -200,6 +200,8 @@ export function LandingPage({ onStartApp, onOpenAuth, onBackToApp }: LandingPage
           <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[var(--daybit-muted)]">
             {links.map(({ id, label }) => <a key={id} className="hover:text-[var(--daybit-text)]" href={`#${id}`}>{label}</a>)}
             {onOpenAuth && <button type="button" onClick={onOpenAuth} className="hover:text-[var(--daybit-text)]">Sign In to Sync</button>}
+            <a href="/privacy" className="hover:text-[var(--daybit-text)]">Privacy Policy</a>
+            <a href="/terms" className="hover:text-[var(--daybit-text)]">Terms</a>
             <a href="#landing-top" className="hover:text-[var(--daybit-text)]">Back to top</a>
           </nav>
         </div>

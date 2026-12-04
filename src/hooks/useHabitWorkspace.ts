@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { shortcutPath } from '../lib/appShortcuts';
 import { readOfflineHabitProfile, saveHabitProfile } from '../lib/habitProfile';
 import type { HabitProfile } from '../lib/habitProfile';
 import { mergeHabitOrder } from '../utils/habitOrder';
 import { applyOperation } from '../lib/habitSync';
-import { GUEST_STORAGE_KEY, readGuestWorkspace } from '../lib/guestHabits';
+import { GUEST_STORAGE_KEY, LEGACY_STORAGE_KEYS, readGuestWorkspace } from '../lib/guestHabits';
 import type { Habit } from '../types/habit';
+import { accountSyncStore } from '../lib/habitSyncStore';
 import { useHabitSync } from './useHabitSync';
 
 export function useHabitWorkspace(onAccountReady: () => void) {
@@ -24,7 +25,24 @@ export function useHabitWorkspace(onAccountReady: () => void) {
   const [authBannerError, setAuthBannerError] = useState<string | null>(null);
   const [guest, setGuest] = useState(readGuestWorkspace);
   const storedGuest = useRef(guest);
-  const cloud = useHabitSync(user?.id);
+  const finishAccountDeletion = useCallback((id: string, cleared: boolean) => {
+    if (readOfflineHabitProfile()?.id === id) saveHabitProfile(null);
+    try {
+      localStorage.removeItem(`daybit_reminder_v1:${id}`);
+      localStorage.removeItem(`daybit_reminder_v1:${id}:last`);
+    } catch {
+      cleared = false;
+    }
+    setUser((current) => current?.id === id ? null : current);
+    setSignOutNotice(cleared
+      ? 'Your Daybit account was deleted.'
+      : 'Your Daybit account was deleted. Clear this browser’s site data to remove a remaining local copy.');
+    void import('../lib/supabase').then(async ({ supabase, signOut }) => {
+      const { data } = await supabase.auth.getSession();
+      if (data.session?.user.id === id) await signOut();
+    }).catch(() => { /* The deleted account cannot use any Daybit cloud endpoints. */ });
+  }, []);
+  const cloud = useHabitSync(user?.id, finishAccountDeletion);
   useEffect(() => {
     if (user?.id) setSignOutNotice(undefined);
   }, [user?.id]);
@@ -64,7 +82,6 @@ export function useHabitWorkspace(onAccountReady: () => void) {
         queryParams.get('error');
 
       if (errorDesc) {
-        console.error('OAuth return error:', errorDesc);
         setAuthBannerError(errorDesc);
         // Clean URL so the error param is not stuck on subsequent reloads
         window.history.replaceState({}, document.title, shortcutPath(window.location.pathname, window.location.search));
@@ -202,11 +219,45 @@ export function useHabitWorkspace(onAccountReady: () => void) {
   const canRecoverLegacy = guest.legacySource;
   const canImportGuest = Boolean(user && cloud.state && guest.habits.length && !cloud.state.guestImportRequested);
 
+  const deleteGuestData = () => {
+    const empty = { habits: [], legacySource: false };
+    for (const key of LEGACY_STORAGE_KEYS) localStorage.removeItem(key);
+    localStorage.setItem(GUEST_STORAGE_KEY, JSON.stringify(empty));
+    storedGuest.current = empty;
+    setGuest(empty);
+  };
+
+  const deleteCloudData = async (confirmation: string) => {
+    if (!user || !cloud.state?.revision) throw new Error('Load your account before deleting data.');
+    const id = user.id;
+    const { eraseCloudData } = await import('../lib/supabase');
+    const epoch = await eraseCloudData(id, cloud.state.epoch ?? 0, confirmation);
+    const saved = await cloud.applyReset(id, epoch);
+    cloud.retry();
+    if (!saved) throw new Error('Cloud deletion succeeded, but local cleanup could not be confirmed. Reconnect or clear this browser’s site data.');
+  };
+
+  const deleteAccount = async (confirmation: string) => {
+    if (!user) throw new Error('Sign in before deleting your account.');
+    const id = user.id;
+    const { eraseCloudAccount } = await import('../lib/supabase');
+    await eraseCloudAccount(id, confirmation);
+    const purged = cloud.purge(id);
+    if (purged) await purged;
+    else {
+      const store = accountSyncStore(id);
+      let cleared = true;
+      try { await store.erase(); } catch { cleared = false; }
+      finally { store.close(); }
+      finishAccountDeletion(id, cleared);
+    }
+  };
+
   return {
     user, sessionReady, isAuthChecking, authBannerError, setAuthBannerError,
     habits, guest, cloud, syncMessage, canRecoverLegacy, canImportGuest,
     signOutNotice, setSignOutNotice, handleSignOut, handleGuestImport,
     handleToggleHabit, handleAddHabit, handleDeleteHabit, handleEditHabit, handleReorderHabits,
-    handleSaveSetupHabits,
+    handleSaveSetupHabits, deleteGuestData, deleteCloudData, deleteAccount,
   };
 }

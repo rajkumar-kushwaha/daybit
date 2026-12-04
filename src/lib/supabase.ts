@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { Habit } from '../types/habit';
-import type { QueuedOperation } from './habitSync';
+import type { CloudWorkspace, QueuedOperation } from './habitSync';
 
 const DEFAULT_SUPABASE_URL = 'https://sfmpfkzswawjodzilpes.supabase.co';
 const DEFAULT_SUPABASE_ANON_KEY =
@@ -78,24 +78,40 @@ async function verifyHabitSession(userId: string): Promise<void> {
   if (error || data.session?.user.id !== userId) throw new Error('Habit account session is unavailable');
 }
 
-export async function fetchCloudHabits(userId: string): Promise<Habit[]> {
+export async function fetchCloudHabits(userId: string): Promise<CloudWorkspace> {
   await verifyHabitSession(userId);
-  const { data, error } = await supabase.from('habits')
-    .select('*')
-    .eq('user_id', userId)
-    .order('created_at', { ascending: false })
-    .order('id');
+  const { data, error } = await supabase.rpc('read_habit_workspace', { account_id: userId });
   if (error) throw error;
   await verifyHabitSession(userId);
-  return (data ?? []).map((row) => dbRowToHabit(row as DbHabitRow));
+  const result = data as { epoch: number; habits: DbHabitRow[] };
+  return { epoch: result.epoch, habits: result.habits.map(dbRowToHabit) };
 }
 
-export async function sendHabitOperation(accountId: string, entry: QueuedOperation): Promise<'applied' | 'missing'> {
+export async function sendHabitOperation(accountId: string, entry: QueuedOperation, epoch: number): Promise<'applied' | 'missing' | 'reset'> {
   const { data, error } = await supabase.rpc(
     entry.operation.kind === 'importGuest' ? 'import_guest_habits' : 'apply_habit_operation',
-    { account_id: accountId, operation_id: entry.id, operation: entry.operation },
+    { account_id: accountId, operation_id: entry.id, operation: { ...entry.operation, epoch } },
   );
   if (error) throw error;
-  if (data !== 'applied' && data !== 'missing') throw new Error('Unexpected habit sync response');
+  if (data !== 'applied' && data !== 'missing' && data !== 'reset') throw new Error('Unexpected habit sync response');
   return data;
+}
+
+export async function eraseCloudData(accountId: string, epoch: number, confirmation: string): Promise<number> {
+  const { data, error } = await supabase.rpc('erase_daybit_data', {
+    account_id: accountId, expected_epoch: epoch, confirmation,
+  });
+  if (error) throw error;
+  return data as number;
+}
+
+export async function eraseCloudAccount(accountId: string, confirmation: string): Promise<void> {
+  const { error } = await supabase.rpc('erase_daybit_account', { account_id: accountId, confirmation });
+  if (error && error.code !== 'P0002') throw error;
+}
+
+export async function submitFeedback(accountId: string, kind: 'bug' | 'feature', message: string): Promise<string> {
+  const { data, error } = await supabase.rpc('submit_daybit_feedback', { account_id: accountId, kind, message });
+  if (error) throw error;
+  return data as string;
 }

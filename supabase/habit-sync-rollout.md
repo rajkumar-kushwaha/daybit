@@ -21,3 +21,19 @@ The Phase 2 client starts new accounts empty and asks before copying guest data.
 Sign-out applies to this browser. Pending changes stay in the original account’s local queue and resume after signing into that account again. If an offline sign-out cannot clear an expired session, reconnect and retry.
 
 Before a production decision, rehearse real OAuth and Realtime in a separate staging project, including an installed PWA upgrade from the current release. The embedded database tests exercise the SQL and permissions, but they do not run the full Supabase service stack.
+
+## Phase 8 privacy and security
+
+Apply `20261204000400_workspace_privacy.sql` after the preceding migrations in a separate staging project, before serving the Phase 8 client. Rehearse Google login with real staging sessions so the access token’s session ID matches a live Auth session. Verify the RPC owner can access `auth.sessions` and delete an `auth.users` row in staging. This application does not upload Supabase Storage objects. Check that assumption before enabling self-service account deletion in any installation with additional features.
+
+The old public write endpoints now check the account’s live session and habit-data generation before calling private write functions. After a data reset they reject older generations, including clients that send no generation. Test current and cached clients after resetting a seeded staging account. Rehearse deletion with two accounts and a pending offline check-in. Preserve independent guest storage until the guest explicitly clears it. Confirm exported files and recovery downloads before rehearsing any deletion.
+
+Feedback is stored privately for maintainers. In the restricted project SQL Editor, authorized maintainers can review submissions with:
+
+```sql
+select id, kind, message, created_at
+from public.daybit_feedback
+order by created_at desc;
+```
+
+No feedback is posted to a public issue tracker. There is no automatic inbox notification. The operator should review actual provider retention, service configuration, and the Privacy Policy and Terms before release.

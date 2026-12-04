@@ -16,7 +16,7 @@ function openDatabase(): Promise<IDBDatabase> {
   });
 }
 
-export function accountSyncStore(accountId: string): SyncStore & { close: () => void } {
+export function accountSyncStore(accountId: string): SyncStore & { close: () => void; erase: () => Promise<void> } {
   const database = openDatabase();
   async function transact(change?: (state: SyncState) => SyncState): Promise<SyncState> {
     const db = await database;
@@ -49,5 +49,15 @@ export function accountSyncStore(accountId: string): SyncStore & { close: () => 
     return write;
   }
 
-  return { read: () => transact(), update, close: () => void database.then((db) => db.close(), () => {}) };
+  async function erase() {
+    const db = await database;
+    return new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction('accounts', 'readwrite');
+      transaction.objectStore('accounts').delete(accountId);
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(transaction.error ?? new Error('Account cache could not be cleared'));
+    });
+  }
+
+  return { read: () => transact(), update, erase, close: () => void database.then((db) => db.close(), () => {}) };
 }

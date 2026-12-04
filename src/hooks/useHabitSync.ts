@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { queueGuestImport, syncHabits, visibleHabits } from '../lib/habitSync';
+import { queueGuestImport, resetSyncState, syncHabits, visibleHabits } from '../lib/habitSync';
 import type { HabitOperation, SyncState } from '../lib/habitSync';
 import { accountSyncStore } from '../lib/habitSyncStore';
 import { mergeHabitOrder } from '../utils/habitOrder';
@@ -10,9 +10,10 @@ type Controller = {
   accountId: string;
   change: (update: (state: SyncState) => SyncState) => Promise<boolean>;
   retry: () => void;
+  purge: () => Promise<void>;
 };
 
-export function useHabitSync(accountId: string | undefined) {
+export function useHabitSync(accountId: string | undefined, onRemoved: (id: string, cleared: boolean) => void) {
   const controller = useRef<Controller>();
   const [view, setView] = useState<{ accountId: string; state: SyncState }>();
   const [activity, setActivity] = useState<{
@@ -46,6 +47,16 @@ export function useHabitSync(accountId: string | undefined) {
       });
     };
 
+    async function purge(broadcast = true) {
+      stopped = true;
+      clearTimeout(retryTimer);
+      if (broadcast) channel?.postMessage({ deletedAccount: id });
+      let cleared = true;
+      try { await store.erase(); } catch { cleared = false; }
+      setView((current) => current?.accountId === id ? undefined : current);
+      onRemoved(id, cleared);
+    }
+
     async function run() {
       if (running || stopped) return;
       running = true;
@@ -62,13 +73,17 @@ export function useHabitSync(accountId: string | undefined) {
         if (!active()) return;
         report(true);
         await syncHabits(store, {
-          send: (entry) => sendHabitOperation(id, entry),
+          send: (entry, epoch) => sendHabitOperation(id, entry, epoch),
           fetch: () => fetchCloudHabits(id),
         }, active, publish);
         failures = 0;
         report(false);
-      } catch {
+      } catch (error) {
         failed = true;
+        if (active() && typeof error === 'object' && error !== null && 'code' in error && error.code === 'P0002') {
+          await purge();
+          return;
+        }
         report(false, 'Cloud sync is unavailable. Pending changes are saved on this device.');
         if (active()) {
           retryTimer = setTimeout(run, Math.min(60_000, 1_000 * 2 ** Math.min(failures++, 6)));
@@ -103,6 +118,7 @@ export function useHabitSync(accountId: string | undefined) {
           if (!active()) return false;
           let changed = false;
           const state = await store.update((current) => {
+            if (!active()) return current;
             const next = update(current);
             changed = next !== current;
             return next;
@@ -120,6 +136,7 @@ export function useHabitSync(accountId: string | undefined) {
         }
       },
       retry: requestSync,
+      purge,
     };
 
     void ready.then((state) => {
@@ -128,6 +145,10 @@ export function useHabitSync(accountId: string | undefined) {
     }).catch(onStorageError);
 
     if (channel) channel.onmessage = (event) => {
+      if (event.data?.deletedAccount === id) {
+        if (active()) void purge(false);
+        return;
+      }
       if (event.data !== id) return;
       void store.read().then(publish).catch(onStorageError);
       requestSync();
@@ -164,7 +185,7 @@ export function useHabitSync(accountId: string | undefined) {
       window.removeEventListener('focus', requestSync);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [accountId]);
+  }, [accountId, onRemoved]);
 
   const state = accountId && view?.accountId === accountId ? view.state : undefined;
   const status = activity?.accountId === accountId ? activity : undefined;
@@ -192,5 +213,9 @@ export function useHabitSync(accountId: string | undefined) {
     })),
     dismissMissing: () => currentController()?.change((current) => ({ ...current, missingHabit: false })),
     retry: () => currentController()?.retry(),
+    purge: (id: string) => controller.current?.accountId === id ? controller.current.purge() : undefined,
+    applyReset: (id: string, epoch: number) => controller.current?.accountId === id
+      ? controller.current.change((state) => (state.epoch ?? 0) < epoch ? resetSyncState(state, epoch) : { ...state })
+      : undefined,
   };
 }

@@ -38,7 +38,7 @@ function syntheticCloud(initial = [habit]) {
       receipts.set(id, outcome);
       return outcome;
     },
-    async fetch() { return structuredClone(habits); },
+    async fetch() { return { epoch: 0, habits: structuredClone(habits) }; },
   };
 }
 
@@ -59,7 +59,7 @@ test('offline changes survive reopening IndexedDB and replay in order', async ()
   assert.equal((await reopened.read()).pending.length, 3);
   assert.deepEqual((await visible(reopened))[0].completions, { [tuesday]: true });
   await syncHabits(reopened, cloud, active, publish);
-  assert.deepEqual((await cloud.fetch())[0].completions, { [tuesday]: true });
+  assert.deepEqual((await cloud.fetch()).habits[0].completions, { [tuesday]: true });
   assert.equal((await reopened.read()).pending.length, 0);
   reopened.close();
 });
@@ -74,7 +74,7 @@ test('independent devices keep concurrent changes to different dates', async () 
     syncHabits(phone, cloud, active, publish), syncHabits(laptop, cloud, active, publish),
   ]);
   const expected = { [monday]: true, [tuesday]: true };
-  assert.deepEqual((await cloud.fetch())[0].completions, expected);
+  assert.deepEqual((await cloud.fetch()).habits[0].completions, expected);
   await syncHabits(phone, cloud, active, publish);
   assert.deepEqual((await visible(phone))[0].completions, expected);
   phone.close();
@@ -177,4 +177,24 @@ test('guest copy is explicit, keeps an empty workspace empty, and survives accou
   assert.deepEqual(guest[0].completions, { [monday]: true });
   restored.close();
   b.close();
+});
+
+test('a stale offline queue is discarded when the cloud workspace was reset', async () => {
+  const store = accountSyncStore(randomUUID());
+  await seed(store);
+  await enqueue(store, check(monday));
+  let sent = 0;
+  await syncHabits(store, {
+    async send(_entry, epoch) {
+      assert.equal(epoch, 0);
+      sent++;
+      return 'reset';
+    },
+    async fetch() { return { epoch: 1, habits: [] }; },
+  }, active, publish);
+  assert.equal(sent, 1);
+  assert.equal((await store.read()).epoch, 1);
+  assert.deepEqual(await visible(store), []);
+  assert.deepEqual((await store.read()).pending, []);
+  store.close();
 });

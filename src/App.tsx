@@ -195,7 +195,7 @@ export default function App() {
     habits, guest, cloud, syncMessage, canRecoverLegacy, canImportGuest,
     signOutNotice, setSignOutNotice, handleSignOut, handleGuestImport,
     handleToggleHabit, handleAddHabit, handleDeleteHabit, handleEditHabit, handleReorderHabits,
-    handleSaveSetupHabits,
+    handleSaveSetupHabits, deleteGuestData, deleteCloudData, deleteAccount,
   } = useHabitWorkspace(onAccountReady);
 
   useEffect(() => {
@@ -619,6 +619,12 @@ export default function App() {
               syncStatus={settingsSyncStatus}
               pendingCount={pendingCount}
               onRetrySync={cloud.retry}
+              offline={cloud.offline || !navigator.onLine}
+              onDelete={async (kind, phrase) => {
+                if (kind === 'guest') deleteGuestData();
+                else if (kind === 'data') await deleteCloudData(phrase);
+                else await deleteAccount(phrase);
+              }}
             />
           </Suspense>
         </TrackerDialog>

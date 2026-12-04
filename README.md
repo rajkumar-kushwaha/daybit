@@ -32,7 +32,7 @@ No subscriptions. No sign-up required. Free forever.
 | 🌙 **Dark / Light Mode** | Full dark and light theme support, picks your system preference. |
 | 🔄 **Reorder Habits** | Drag and drop to arrange habits in your preferred order. |
 | ☁️ **Optional Cloud Sync** | Sign in with Google or Email to sync habits across all your devices via Supabase. |
-| 🔑 **100% Private** | No tracking. No ads. Data stays on your device unless you choose to sync. |
+| 🔑 **Data controls** | Guest tracking stays in the browser. Settings includes export and deletion controls. |
 | 📊 **Stats Dashboard** | Monthly completion rate, perfect days, check-ins, and active habit count. |
 
 ---
@@ -191,10 +191,10 @@ Landing Page → "Open Daybit" → Directly back to Tracker ✅
 
 Daybit uses **Supabase** for optional cross-device sync:
 
-- Sign in with **Google** or **Email/Password**
-- Your habits are encrypted and synced to your private cloud
-- Realtime sync — changes on one device appear instantly on another
-- Sign out anytime — your data stays local
+- Sign in with **Google** to sync account habits through Supabase. Guest habits stay separate unless you choose to copy them.
+- Offline changes sync when Daybit reconnects and can access your account.
+- Sign out of this browser to return to the guest workspace. Pending account changes remain associated with your account on this device.
+- Use **Settings** to export data, clear synced habit history, delete an account, or submit private feedback. The app includes Privacy Policy and Terms pages.
 
 ---
 
