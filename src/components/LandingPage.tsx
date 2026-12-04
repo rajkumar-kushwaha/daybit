@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { Activity, ArrowRight, BookOpen, Calendar, Check, Download, Droplet, Flame, Menu, Plus, Smartphone, X } from 'lucide-react';
+import { ArrowDown, ArrowRight, BookOpen, CalendarDays, Cloud, Download, Flame, Heart, Laptop, LockKeyhole, Menu, Plus, Smartphone, X } from 'lucide-react';
 import { DaybitBrand } from './DaybitBrand';
+import { LandingHeatmap, LandingReviews, MobilePreview, TrackerPreview } from './LandingProduct';
+import './landing.css';
 
 interface LandingPageProps {
   onStartApp: () => void;
@@ -15,84 +17,32 @@ const links = [
 ];
 
 const steps = [
-  { title: 'Pick a habit', detail: 'Start with a suggestion or add your own. Set a monthly goal that fits your schedule.' },
-  { title: 'Check it off', detail: 'Open Today and mark what you did. Use Focus Mode when all you want is the checklist.' },
-  { title: 'Review your week', detail: 'See which habits you kept up with and how this week compares with the last.' },
+  { title: 'Pick a habit', detail: 'Choose something specific you want to do more often. Give it a monthly goal that fits your schedule.' },
+  { title: 'Check in as you go', detail: 'Open Today and tick off what you did. Use Focus mode when you want the checklist on its own.' },
+  { title: 'Review and adjust', detail: 'Look back at the week to see what you kept up with. Adjust your habits or goals as your routine changes.' },
 ];
 
-const features = [
-  { icon: Calendar, title: 'See your month at a glance', detail: 'Give each habit its own calendar or compare every habit side by side in a table.' },
-  { icon: Flame, title: 'Spot patterns over time', detail: 'See your streaks, track progress toward monthly goals, and explore a full year of check-ins on the heatmap.' },
-  { icon: Smartphone, title: 'Check in offline', detail: 'Install Daybit to open it without a connection. If you’re signed in, offline check-ins sync when you reconnect.' },
-  { icon: Download, title: 'Take your history with you', detail: 'Download your habits and check-in dates as CSV for a spreadsheet or JSON for a structured copy.' },
+const examples = [
+  { icon: BookOpen, title: 'For students', detail: 'Read ten pages after class, review flashcards before dinner, or block out time to study.' },
+  { icon: Laptop, title: 'For working days', detail: 'Plan tomorrow before signing off, take a walk after lunch, or spend twenty minutes on a course.' },
+  { icon: Heart, title: 'For healthier routines', detail: 'Drink a glass of water after waking up, stretch in the evening, or take a short walk.' },
 ];
 
 const faq = [
-  ['Do I need an account?', 'You can start for free as a guest. Guest habits are saved in this browser, so clearing its site data removes them. Sign in with Google to sync across devices. You can choose whether to copy your guest habits into your account.'],
-  ['Can I check in for yesterday?', 'Yes. In the Month view, turn off the accountability lock and select the day you want to correct. Turn the lock back on to limit check-ins to today.'],
-  ['How do I install Daybit?', 'Open Settings and choose Install Daybit. On iPhone, you can also open Daybit in Safari and choose Add to Home Screen from the Share menu. Open the installed app online first so it can finish preparing for offline use.'],
-  ['How do I change the order of my habits?', 'Open the three-dot menu and choose Reorder Habits. Drag the six-dot handle, or focus it and press the Up or Down arrow key.'],
-  ['Can I download or delete my data?', 'Yes. Use Data export in Settings to download your history. The privacy controls there let you clear guest data or, when signed in, delete your synced habit data or your account.'],
+  ['Do I need an account to get started?', 'No. Start for free as a guest and your habits stay in this browser. If you later sign in with Google, you can choose whether to copy your guest habits into the account.'],
+  ['Can I check in for yesterday?', 'Yes. Open Month, turn off the accountability lock, and select the date you want to correct. Turn it back on to limit edits to today.'],
+  ['Will check-ins save without internet?', 'Open Daybit online first so it can prepare for offline use. You can then check in without a connection. Signed-in changes are saved on the device and sync when you reconnect.'],
+  ['Can I install Daybit without an app store?', 'Yes. Choose Install Daybit in Settings. On iPhone, open Daybit in Safari and choose Add to Home Screen from the Share menu.'],
+  ['Can I export or delete my history?', 'Yes. Download a CSV or JSON file in Settings under Data & Sync. Privacy & Security lets you clear browser habit data as a guest, or delete synced habit data or your account when signed in.'],
 ];
-
-const previewHabits = [
-  { name: 'Read 20 pages', category: 'Learning', target: 25, icon: BookOpen },
-  { name: 'Morning workout', category: 'Fitness', target: 22, icon: Activity },
-  { name: 'Drink more water', category: 'Health', target: 28, icon: Droplet },
-];
-
-function TrackerPreview() {
-  const [checked, setChecked] = useState([true, true, false]);
-  const total = checked.filter(Boolean).length;
-  return (
-    <section aria-label="Interactive tracker preview" className="daybit-panel overflow-hidden shadow-sm">
-      <div className="flex items-center justify-between gap-3 border-b border-[var(--daybit-border)] px-5 py-4 sm:px-6">
-        <h2 className="font-semibold tracking-tight">Today</h2>
-        <span className="text-sm text-[var(--daybit-muted)]">Interactive preview</span>
-      </div>
-      <div className="px-5 pt-5 sm:px-6 sm:pt-6">
-        <div className="mb-2 flex items-baseline justify-between gap-3">
-          <span className="text-sm font-medium text-[var(--daybit-muted)]">Daily progress</span>
-          <span aria-live="polite" className="text-sm font-semibold tabular-nums">{total} of {checked.length} done</span>
-        </div>
-        <div className="h-1.5 overflow-hidden rounded-full bg-[var(--daybit-subtle)]">
-          <div className="h-full rounded-full bg-[var(--daybit-progress)] transition-[width]" style={{ width: `${100 * total / checked.length}%` }} />
-        </div>
-      </div>
-      <ul className="divide-y divide-[var(--daybit-border)] px-5 py-2 sm:px-6">
-        {previewHabits.map(({ name, category, target, icon: Icon }, index) => (
-          <li key={name}>
-            <button
-              type="button"
-              aria-pressed={checked[index]}
-              onClick={() => setChecked((current) => current.map((value, i) => i === index ? !value : value))}
-              className="flex w-full items-center gap-3 rounded-lg py-3.5 text-left hover:bg-[var(--daybit-subtle)]"
-            >
-              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--daybit-subtle)] text-[var(--daybit-muted)]">
-                <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold">{name}</span>
-                <span className="block text-xs text-[var(--daybit-muted)]">{category} · {target} days/month</span>
-              </span>
-              <span className={`grid size-6 shrink-0 place-items-center rounded-full border ${checked[index] ? 'border-emerald-700 bg-emerald-700 text-white dark:border-emerald-400 dark:bg-emerald-400 dark:text-slate-950' : 'border-slate-300 dark:border-slate-600'}`}>
-                {checked[index] && <Check size={14} strokeWidth={2.4} aria-hidden="true" />}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
 
 export function LandingPage({ onStartApp, onOpenAuth, onBackToApp }: LandingPageProps) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [openFaq, setOpenFaq] = useState<number | null>(null);
 
   return (
-    <div id="landing-top" className="min-h-screen text-[var(--daybit-text)]">
-      <header className="sticky top-0 z-20 border-b border-[var(--daybit-border)] bg-[var(--daybit-page)]">
+    <div id="landing-top" className="lp-page">
+      <a href="#landing-content" className="sr-only focus:not-sr-only">Skip to content</a>
+      <header className="sticky top-0 z-20 border-b border-[var(--daybit-border)] bg-[var(--lp-page)]">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-8">
           <a href="#landing-top" aria-label="Daybit home" className="inline-flex rounded-md"><DaybitBrand /></a>
           <nav aria-label="Product" className="hidden items-center gap-6 text-sm text-[var(--daybit-muted)] md:flex">
@@ -101,7 +51,7 @@ export function LandingPage({ onStartApp, onOpenAuth, onBackToApp }: LandingPage
           <div className="flex items-center gap-2">
             {onBackToApp && <button type="button" onClick={onBackToApp} className="daybit-quiet hidden lg:inline-flex">Back to Tracker</button>}
             {onOpenAuth && <button type="button" onClick={onOpenAuth} className="daybit-quiet hidden md:inline-flex">Sign In</button>}
-            <button type="button" onClick={onStartApp} className="daybit-primary">Start free</button>
+            <button type="button" onClick={onStartApp} className="daybit-primary">Start Free</button>
             <button
               type="button"
               aria-label="Menu"
@@ -122,89 +72,108 @@ export function LandingPage({ onStartApp, onOpenAuth, onBackToApp }: LandingPage
           </nav>
         )}
       </header>
-      <main className="mx-auto max-w-6xl px-4 sm:px-8">
-        <section className="grid items-center gap-10 py-14 sm:py-20 lg:grid-cols-[1.12fr_1fr] lg:gap-14 lg:py-28" aria-labelledby="landing-title">
-          <div>
-            <h1 id="landing-title" className="text-balance text-[clamp(2.375rem,4.4vw,4rem)] font-semibold leading-[1.04] tracking-[-0.055em]">
-              Build better habits. <span className="block text-amber-800 dark:text-amber-300">One day at a time.</span>
-            </h1>
-            <p className="mt-6 max-w-[42ch] text-base leading-relaxed text-[var(--daybit-muted)] sm:text-lg">Build routines that stick. Check off your daily habits, see how you’re doing over time, and keep tracking even when you’re offline.</p>
-            <div className="mt-7">
-              <button type="button" onClick={onStartApp} className="daybit-primary min-h-11 gap-2 px-5">Open Daybit <ArrowRight size={16} aria-hidden="true" /></button>
-            </div>
+      <main id="landing-content">
+        <section className="lp-shell lp-hero" aria-labelledby="landing-title">
+          <div className="lp-hero-copy">
+            <h1 id="landing-title">Small habits.<br /><span>Real progress.</span></h1>
+            <p>Make time for the habits you want to keep. Check them off as you go, see what you’ve stuck with, and pick up where you left off.</p>
+            <button type="button" onClick={onStartApp} className="lp-cta">Start tracking <ArrowRight size={17} aria-hidden="true" /></button>
+            <small>Free to start. No account required.</small>
           </div>
           <TrackerPreview />
         </section>
 
-        <section id="how-it-works" className="scroll-mt-24 border-t border-[var(--daybit-border)] py-12 sm:py-16">
-          <h2 className="mb-6 text-2xl font-semibold tracking-tight sm:mb-8 sm:text-3xl">How it works</h2>
-          <ol className="grid gap-6 sm:grid-cols-3 sm:gap-8">
-            {steps.map(({ title, detail }) => (
-              <li key={title} className="border-l-2 border-[var(--daybit-border)] pl-4">
-                <h3 className="font-semibold">{title}</h3>
-                <p className="mt-1.5 max-w-[38ch] text-sm leading-relaxed text-[var(--daybit-muted)]">{detail}</p>
-              </li>
-            ))}
+        <section id="features" className="lp-band">
+          <div className="lp-shell lp-section">
+            <div className="lp-intro lp-reveal">
+              <h2>See how your days add up</h2>
+              <p>Open the checklist when you’re ready to check in. Zoom out when you want to see where you’re making progress.</p>
+            </div>
+            <div className="lp-feature-notes lp-reveal">
+              <div><CalendarDays size={21} aria-hidden="true" /><h3>See the month your way</h3><p>Give each habit its own calendar or compare them by date in the spreadsheet. Try both in the preview above.</p></div>
+              <div><LockKeyhole size={21} aria-hidden="true" /><h3>Stay with today</h3><p>Use Focus mode for a quieter checklist. The accountability lock keeps past dates from changing until you unlock them.</p></div>
+            </div>
+            <article className="lp-feature lp-reveal" aria-labelledby="landing-heatmap">
+              <div className="lp-intro">
+                <h3 id="landing-heatmap">A year of showing up</h3>
+                <p>See stretches of consistency and days you skipped. Select a square for the day’s details, or filter to one habit.</p>
+              </div>
+              <LandingHeatmap />
+              <a className="lp-text-link inline-flex sm:hidden" href="#landing-reviews">Continue to weekly review <ArrowDown size={15} aria-hidden="true" /></a>
+            </article>
+            <article id="landing-reviews" className="lp-feature lp-reveal" aria-labelledby="landing-weekly">
+              <div className="lp-intro">
+                <h3 id="landing-weekly">Make sense of the week</h3>
+                <p>Compare this week with the same days last week, see which habits went well, and check your completion rate for the month.</p>
+              </div>
+              <LandingReviews />
+            </article>
+          </div>
+        </section>
+
+        <section id="how-it-works" className="lp-shell lp-section lp-reveal">
+          <div className="lp-intro"><h2>How it works</h2></div>
+          <ol className="lp-three lp-steps">
+            {steps.map(({ title, detail }) => <li key={title}><h3>{title}</h3><p>{detail}</p></li>)}
           </ol>
         </section>
 
-        <section id="features" className="scroll-mt-24 border-t border-[var(--daybit-border)] py-12 sm:py-16">
-          <h2 className="mb-6 text-2xl font-semibold tracking-tight sm:mb-8 sm:text-3xl">A clearer view of your habits</h2>
-          <div className="grid gap-3.5 sm:grid-cols-2">
-            {features.map(({ icon: Icon, title, detail }) => (
-              <article key={title} className="daybit-panel flex gap-4 p-5 sm:p-6">
-                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--daybit-subtle)] text-amber-800 dark:text-amber-300">
-                  <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
-                </span>
-                <div>
-                  <h3 className="font-semibold">{title}</h3>
-                  <p className="mt-1.5 max-w-[46ch] text-sm leading-relaxed text-[var(--daybit-muted)]">{detail}</p>
-                </div>
-              </article>
-            ))}
+        <section className="lp-band">
+          <div className="lp-shell lp-section lp-reveal">
+            <div className="lp-intro"><h2>Fits the day you already have</h2></div>
+            <div className="lp-three lp-example-grid">
+              {examples.map(({ icon: Icon, title, detail }) => <article key={title}><Icon size={22} aria-hidden="true" /><h3>{title}</h3><p>{detail}</p></article>)}
+            </div>
           </div>
         </section>
 
-        <section id="faq" className="grid scroll-mt-24 gap-4 border-t border-[var(--daybit-border)] py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-16">
-          <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Frequently asked questions</h2>
-          <div className="divide-y divide-[var(--daybit-border)] border-y border-[var(--daybit-border)]">
-            {faq.map(([question, answer], index) => (
-              <div key={question}>
-                <h3>
-                  <button
-                    type="button"
-                    className="flex w-full items-center justify-between gap-4 rounded-md py-4 text-left text-sm font-semibold sm:text-base"
-                    aria-expanded={openFaq === index}
-                    aria-controls={`daybit-faq-${index}`}
-                    onClick={() => setOpenFaq((current) => current === index ? null : index)}
-                  >
-                    {question}
-                    <Plus size={17} className={`shrink-0 text-[var(--daybit-muted)] ${openFaq === index ? 'rotate-45' : ''}`} aria-hidden="true" />
-                  </button>
-                </h3>
-                <p id={`daybit-faq-${index}`} hidden={openFaq !== index} className="max-w-[65ch] pb-5 text-sm leading-relaxed text-[var(--daybit-muted)]">{answer}</p>
-              </div>
-            ))}
+        <section id="devices" className="lp-shell lp-section lp-device-layout lp-reveal">
+          <div className="lp-intro">
+            <h2>Take your routine with you</h2>
+            <p>Use the wider tracker on your computer or check in from your phone. Install Daybit from Settings for quick access from your home screen.</p>
+            <ul className="lp-device-list">
+              <li><Smartphone size={20} aria-hidden="true" /><span><strong>Open it offline</strong>Once Daybit is ready for offline use, you can still see saved habits and check them off.</span></li>
+              <li><Cloud size={20} aria-hidden="true" /><span><strong>Sync with Google sign-in</strong>Use the same Daybit account on your devices. Check-ins made offline sync when you reconnect.</span></li>
+            </ul>
+          </div>
+          <MobilePreview />
+        </section>
+
+        <section id="privacy-and-data" className="lp-band">
+          <div className="lp-shell lp-section lp-reveal">
+            <div className="lp-intro"><h2>Your habits are yours</h2><p>Choose where you keep them. You can take a copy with you whenever you need one.</p></div>
+            <div className="lp-three lp-example-grid">
+              <article><Laptop size={22} aria-hidden="true" /><h3>Start as a guest</h3><p>Guest habits stay in this browser. If you clear its site data, the guest workspace goes with it.</p></article>
+              <article><Download size={22} aria-hidden="true" /><h3>Export your history</h3><p>Download your habits and check-in dates as a CSV for spreadsheets or JSON for a structured copy.</p></article>
+              <article><LockKeyhole size={22} aria-hidden="true" /><h3>Manage what’s stored</h3><p>Clear guest data or use a signed-in account to delete synced habit data or the account itself.</p></article>
+            </div>
+            <a href="/privacy" className="lp-text-link inline-flex">Read the Privacy Policy <ArrowRight size={16} aria-hidden="true" /></a>
           </div>
         </section>
 
-        <section className="daybit-panel mb-12 flex flex-wrap items-center justify-between gap-6 p-6 sm:mb-16 sm:p-10">
+        <section id="faq" className="lp-shell lp-section lp-faq lp-reveal">
+          <div className="lp-intro"><h2>Frequently asked questions</h2></div>
+          <div className="lp-faq-list">
+            {faq.map(([question, answer]) => <details key={question}><summary>{question}<Plus size={18} aria-hidden="true" /></summary><p>{answer}</p></details>)}
+            <details id="support"><summary>Where can I report a problem?<Plus size={18} aria-hidden="true" /></summary><p>Sign in and open Help &amp; Feedback in Settings to report a bug or request a feature.</p></details>
+          </div>
+        </section>
+
+        <section className="lp-shell lp-closing lp-reveal">
           <div>
-            <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Start with one habit</h2>
-            <p className="mt-2 max-w-[48ch] text-sm leading-relaxed text-[var(--daybit-muted)] sm:text-base">Pick something you want to do more often and make your first check-in today.</p>
+            <Flame size={27} strokeWidth={1.6} aria-hidden="true" />
+            <h2>What’s one habit you’ll do today?</h2>
+            <p>Give it a name and make your first check-in.</p>
+            <button type="button" onClick={onStartApp} className="lp-cta">Start tracking <ArrowRight size={17} aria-hidden="true" /></button>
           </div>
-          <button type="button" onClick={onStartApp} className="daybit-primary min-h-11 gap-2 px-5">Start tracking <ArrowRight size={16} aria-hidden="true" /></button>
         </section>
       </main>
-      <footer className="border-t border-[var(--daybit-border)]">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-5 px-4 py-6 sm:px-8">
-          <DaybitBrand compact />
-          <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[var(--daybit-muted)]">
-            {links.map(({ id, label }) => <a key={id} className="hover:text-[var(--daybit-text)]" href={`#${id}`}>{label}</a>)}
-            {onOpenAuth && <button type="button" onClick={onOpenAuth} className="hover:text-[var(--daybit-text)]">Sign In to Sync</button>}
-            <a href="/privacy" className="hover:text-[var(--daybit-text)]">Privacy Policy</a>
-            <a href="/terms" className="hover:text-[var(--daybit-text)]">Terms</a>
-            <a href="#landing-top" className="hover:text-[var(--daybit-text)]">Back to top</a>
+      <footer className="lp-footer">
+        <div className="lp-shell">
+          <a href="#landing-top" aria-label="Daybit home"><DaybitBrand compact /></a>
+          <nav aria-label="Footer">
+            <a href="#features">Features</a><a href="#devices">Install Daybit</a><a href="#support" onClick={() => { const support = document.querySelector<HTMLDetailsElement>('#support'); if (support) support.open = true; }}>Help &amp; Feedback</a>
+            <a href="/privacy">Privacy Policy</a><a href="/terms">Terms</a>
           </nav>
         </div>
       </footer>

@@ -2,13 +2,15 @@
 
 ## Scope and current gates
 
-The local comparison starts at `main` commit `0dd459d` and includes Phases 1–9 (through `d4677f6`), release preparation, and the final landing, habit reordering, and Settings refinements on `development`. Record the exact candidate SHA when cutting the staging build. Confirm the actual production deployment SHA and database migration history before choosing the staging baseline. The local `main` branch does not prove which version is live.
+The local comparison starts at `main` commit `0dd459d` and includes Phases 1–9 (through `d4677f6`), release preparation, habit reordering, the Settings redesign, and the public-launch landing page on `development`. Record the exact candidate SHA when cutting the staging build. Confirm the actual production deployment SHA and database migration history before choosing the staging baseline. The local `main` branch does not prove which version is live.
+
+**Design approval is confirmed for the public-launch landing page.** The staging and production gates below still require their own verification and approvals.
 
 | Area | What changed |
 |---|---|
 | Sync and workspaces | Account-scoped IndexedDB queue, atomic dated check-ins, deduplicated retries, separate guest storage, explicit guest import and recovery. |
 | Tracker and analytics | Local-date Today, eligibility-aware monthly analytics and streaks, weekly/yearly reviews, Focus mode, accessible reordering and exports. |
-| PWA and UI | Versioned release precache, update consent, shortcuts, lazy chunks, responsive tracker, refreshed landing preview, and section-based Settings with desktop sidebar and full-screen mobile navigation. |
+| PWA and UI | Versioned release precache, update consent, shortcuts, lazy chunks, responsive tracker, the public-launch landing page with interactive sample data, and section-based Settings with desktop sidebar and full-screen mobile navigation. |
 | Privacy and founder access | Live-session ownership checks, typed deletion with a data generation check, private feedback, and a database-managed founder allowlist. |
 
 ### Release blockers
@@ -20,7 +22,8 @@ The local comparison starts at `main` commit `0dd459d` and includes Phases 1–9
 
 ## Local verification completed
 
-- All 31 regression tests, both TypeScript project checks, and the Vite production build passed for the UI candidate. A seeded PostgreSQL fixture retained its habit ID and both checked and unchecked history through all five migrations. The fixture accepted a legacy direct update after `00100` and rejected it after `00200`.
+- All 31 regression tests, both TypeScript project checks, and the Vite production build passed for the final landing candidate. A seeded PostgreSQL fixture retained its habit ID and both checked and unchecked history through all five migrations. The fixture accepted a legacy direct update after `00100` and rejected it after `00200`.
+- Local Chrome verified the final landing page in light and dark on desktop, tablet, and emulated mobile down to 320 px. Check-ins updated the sample preview, Calendar and Table shared that sample state, and exiting Focus returned keyboard focus to Today. Heatmap year and habit filters, arrow-key navigation, the mobile menu, FAQ, support disclosure, sign-in entry, final CTA, and reduced-motion behavior passed. Screenshots were captured in both themes using sample data.
 - Local Chrome covered light and dark themes, desktop and mobile tracker views, 320 px layout, check-ins and lock controls, offline policy pages, account-isolated exports and feedback, deletion, and founder authorization and revocation. These integrations used synthetic data and embedded PostgreSQL.
 - Local Chrome checked the landing CTA, FAQ, and interactive preview, plus mouse, touch, and keyboard reordering. Canceled drags left history and order intact, filtered reordering preserved hidden habits, and guest and signed-in order survived an offline reload. Settings checks covered both themes, mobile back navigation, keyboard focus, reduced motion, install and sign-in entry points, reminders, export, sync, feedback, and typed deletion. OAuth and installation entry points used local fixtures.
 - During Phase 10, the worker built from local `main` upgraded to the then-current candidate, retained a legacy browser record, and opened Today, Month, Stats, and split chart code offline. A signed-in offline check-in survived both a Phase 8-to-candidate upgrade and a candidate-to-Phase 8 rollback, and reached the isolated database exactly once in each rehearsal. Repeat the rehearsal with the final staging artifact.
@@ -52,7 +55,8 @@ Review the target and migration ledger before each batch. The Supabase CLI bulk 
    | Scenario | Expected evidence |
    |---|---|
    | Guest and signed-in flows | Optional onboarding, intentional empty lists, sign-in/out, explicit legacy recovery and guest copy, account-isolated CSV/JSON exports. |
-   | Landing and Settings | Header actions, single hero CTA, FAQ, and interactive preview work. Desktop sidebar and mobile section links reveal the expected controls. Check keyboard and back navigation, focus return, both themes, reduced motion, and typed deletion. Verify install and device notification permissions in the target browsers. |
+   | Public landing | Header actions, hero and closing CTAs, policy links, and support disclosure work on the staging host. Verify both themes, keyboard navigation, reduced motion, and narrow mobile layouts. Check the Today, Calendar, Table, and Focus preview, yearly heatmap filters, and weekly and monthly sample statistics. |
+   | Settings | Desktop sidebar and mobile section links reveal the expected controls. Check keyboard and back navigation, focus return, both themes, reduced motion, and typed deletion. Verify install and device notification permissions in the target browsers. |
    | Tracker usability | Today stays on the current local date. Month/table, filters, lock, Focus, and stats work in both themes. Mouse and touch drops persist, canceled drags preserve the original order, and keyboard reordering preserves focus. Mobile uses internal scrolling without clipping lock controls. |
    | Offline and upgrade | First offline launch after install, offline shortcuts, A-to-B update with an offline check-in, preservation after reload, and exactly one accepted sync after reconnection. Verify the oldest supported cached worker independently. |
    | Privacy and authorization | Account A cannot read, mutate, delete, or export account B’s workspace. Account reset fences stale queued writes. Account erasure removes rows and sessions. Ordinary users and revoked founders are denied for both founder RPCs. |
