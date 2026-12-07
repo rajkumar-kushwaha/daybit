@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { Bell, ChevronLeft, ChevronRight, Cloud, MessageSquare, Moon, ShieldCheck, Smartphone, Sun, SunMoon, UserRound } from 'lucide-react';
 import type { HabitProfile } from '../lib/habitProfile';
 import type { Theme } from '../hooks/useTheme';
-import type { ReminderSettings } from '../utils/dailyReminder';
 import type { HabitExportFormat } from '../utils/habitExport';
 import { HabitExportControls } from './HabitExportControls';
 import { PrivacyControls } from './PrivacyControls';
@@ -17,10 +16,7 @@ interface SettingsProps {
   onSignIn: () => void;
   onSignOut: () => void;
   accountError: string | null;
-  reminder: ReminderSettings;
-  reminderError: boolean;
-  reminderDue: boolean;
-  onReminderChange: (settings: ReminderSettings) => void;
+  appleMobile: boolean;
   installed: boolean;
   onInstall: () => void;
   exportReady: boolean;
@@ -92,7 +88,7 @@ function AccountProfile({ user, onSignIn, onSignOut }: Pick<SettingsProps, 'user
 
 export function Settings({
   user, theme, onThemeChange, onSignIn, onSignOut, accountError,
-  reminder, reminderError, reminderDue, onReminderChange, installed, onInstall,
+  appleMobile, installed, onInstall,
   exportReady, onExport, syncStatus, pendingCount, onRetrySync, offline, onDelete,
 }: SettingsProps) {
   const [section, setSection] = useState<Section | null>(null);
@@ -182,7 +178,7 @@ export function Settings({
           </SettingsSection>
 
           <SettingsSection id="reminders" active={active}>
-            <SettingsReminders key={user?.id ?? 'guest'} settings={reminder} error={reminderError} due={reminderDue} onChange={onReminderChange} />
+            <SettingsReminders key={user?.id ?? 'guest'} accountId={user?.id} active={active === 'reminders'} offline={offline} appleMobile={appleMobile} installed={installed} onSignIn={onSignIn} />
           </SettingsSection>
 
           <SettingsSection id="data" active={active}>

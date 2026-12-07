@@ -14,6 +14,7 @@ test('founder dashboard enforces live admin access and returns only aggregate me
     await db.exec(`
       create role anon;
       create role authenticated;
+      create role service_role;
       create schema auth;
       create table auth.users (id uuid primary key, created_at timestamptz default now());
       create table auth.sessions (id uuid primary key, user_id uuid references auth.users(id) on delete cascade, not_after timestamptz);

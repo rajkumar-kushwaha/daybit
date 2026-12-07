@@ -9,7 +9,6 @@ import { TrackerAnalytics } from './components/TrackerAnalytics';
 import { TrackerDialog } from './components/TrackerDialog';
 import { HabitExportControls } from './components/HabitExportControls';
 import { useDaybitActivity } from './hooks/useDaybitActivity';
-import { useDailyReminder } from './hooks/useDailyReminder';
 import type { HabitExportFormat } from './utils/habitExport';
 import { downloadHabitExport } from './utils/habitExport';
 import GreetingBanner from './components/GreetingBanner';
@@ -246,8 +245,6 @@ export default function App() {
 
   const recordActivity = useDaybitActivity(user?.id, sessionReady && !isAuthChecking && !showLandingPage);
   const todayDay = useMemo(() => getCalendarDay(todayDate), [todayDate]);
-  const reminder = useDailyReminder(user?.id, sessionReady && !isAuthChecking && isSetupComplete && !showLandingPage &&
-    habits.some((habit) => !habit.completions[todayDay.dateStr]));
   const todayMonthDays = useMemo(
     () => getDaysForMonth(todayDate.getFullYear(), todayDate.getMonth(), todayDate),
     [todayDate],
@@ -308,12 +305,6 @@ export default function App() {
     : 'Synced';
   const settingsSyncStatus = !user ? 'Habits are saved locally in this browser.'
     : syncMessage ?? (accountStatus === 'Synced' ? 'Habits are synced on this device.' : 'Connecting to Daybit Cloud.');
-  const reminderNotice = reminder.due && (
-    <div role="status" className="daybit-panel mb-3 flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
-      <span>Time to check in on today’s habits.</span>
-      <button type="button" className="daybit-quiet min-h-8" onClick={reminder.dismiss}>Dismiss reminder</button>
-    </div>
-  );
   const closeTrackerDialog = () => {
     setDialog(null);
     requestAnimationFrame(() => {
@@ -450,7 +441,6 @@ export default function App() {
       {/* Main Content Area */}
       <main className="flex-1 max-w-[1700px] w-full mx-auto px-3 sm:px-6 py-3 sm:py-5 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] sm:pb-6 space-y-4 sm:space-y-5 animate-fade-in">
 
-        {reminderNotice}
 
         {user && (syncMessage || cloud.state?.missingHabit) && (
           <div role="status" className="rounded-xl border border-amber-300 px-3 py-2 text-sm dark:border-amber-800">
@@ -585,7 +575,6 @@ export default function App() {
 
       {dialog === 'focus' && (
         <TrackerDialog title="Focus mode" onClose={closeTrackerDialog} fullScreen>
-          {reminderNotice}
           {syncMessage && <p role="status" className="mb-3 text-sm text-[var(--daybit-muted)]">{syncMessage}</p>}
           <Suspense fallback={trackerFallback}>
             <HabitGrid {...gridProps} activeView="today" focusMode isReorderMode={false} />
@@ -610,10 +599,7 @@ export default function App() {
               }}
               onSignOut={handleSignOut}
               accountError={authBannerError}
-              reminder={reminder.settings}
-              reminderError={reminder.error}
-              reminderDue={reminder.due}
-              onReminderChange={reminder.save}
+              appleMobile={isIOS}
               installed={isStandalone}
               onInstall={() => {
                 setDialog(null);

@@ -40,7 +40,8 @@ const privacy: PolicySection[] = [
     id: 'reminders-and-feedback',
     title: 'Reminders and feedback',
     paragraphs: [
-      'Reminders run while DAYBIT is open and use your device’s local time. Device notifications require browser permission.',
+      'Push reminders are optional and require a signed-in account and browser permission. To schedule one, DAYBIT stores the browser’s push endpoint and encryption details, the associated account and sign-in session, and the time and time zone you save. The browser’s push service receives a generic reminder without habit names or check-in history.',
+      'Turning off reminders removes this device’s schedule from DAYBIT. Deleting your account removes all its saved push subscriptions from the active database.',
       'If you submit a bug report or feature request, DAYBIT stores the report type, message, submission time, and your account ID. Authorized maintainers can read the message. DAYBIT does not attach habit history to a report automatically. Leave passwords and private habit details out of your message.',
     ],
   },
@@ -111,7 +112,7 @@ const terms: PolicySection[] = [
   },
 ];
 
-const updated = '2026-12-04';
+const updated = '2026-12-07';
 
 export function PolicyPages({ page }: { page: 'privacy' | 'terms' }) {
   useTheme();
@@ -140,7 +141,7 @@ export function PolicyPages({ page }: { page: 'privacy' | 'terms' }) {
           <p>{isPrivacy ? 'How DAYBIT handles your information, where it’s stored, and what you can control.' : 'What to know about using DAYBIT, syncing your habits, and keeping a copy of your history.'}</p>
           <dl className="policy-dates">
             <div><dt>Effective date</dt><dd>Pending publication</dd></div>
-            <div><dt>Last updated</dt><dd><time dateTime={updated}>December 4, 2026</time></dd></div>
+            <div><dt>Last updated</dt><dd><time dateTime={updated}>December 7, 2026</time></dd></div>
           </dl>
         </header>
         <div className="policy-grid">

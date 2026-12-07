@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowDown, ArrowRight, BookOpen, CalendarDays, Cloud, Download, Flame, Heart, Laptop, LockKeyhole, Menu, Plus, Smartphone, X } from 'lucide-react';
+import { ArrowDown, ArrowRight, BookOpen, CalendarDays, Bell, Cloud, Download, Flame, Heart, Laptop, LockKeyhole, Menu, Plus, Smartphone, X } from 'lucide-react';
 import { DaybitBrand } from './DaybitBrand';
 import { LandingHeatmap, LandingReviews, MobilePreview, TrackerPreview } from './LandingProduct';
 import './landing.css';
@@ -33,6 +33,7 @@ const faq = [
   ['Can I check in for yesterday?', 'Yes. Open Month, turn off the accountability lock, and select the date you want to correct. Turn it back on to limit edits to today.'],
   ['Will check-ins save without internet?', 'Open Daybit online first so it can prepare for offline use. You can then check in without a connection. Signed-in changes are saved on the device and sync when you reconnect.'],
   ['Can I install Daybit without an app store?', 'Yes. Choose Install Daybit in Settings. On iPhone, open Daybit in Safari and choose Add to Home Screen from the Share menu.'],
+  ['Can reminders arrive when DAYBIT is closed?', 'Yes, on supported devices with push enabled. Sign in, choose a time in Settings under Reminders, and allow notifications. On iPhone or iPad, add DAYBIT to the Home Screen and open it from its icon first. If push is unsupported or permission is blocked, reminders cannot be delivered.'],
   ['Can I export or delete my history?', 'Yes. Download a CSV or JSON file in Settings under Data & Sync. Privacy & Security lets you clear browser habit data as a guest, or delete synced habit data or your account when signed in.'],
 ];
 
@@ -134,6 +135,7 @@ export function LandingPage({ onStartApp, onOpenAuth, onBackToApp }: LandingPage
             <ul className="lp-device-list">
               <li><Smartphone size={20} aria-hidden="true" /><span><strong>Open it offline</strong>Once Daybit is ready for offline use, you can still see saved habits and check them off.</span></li>
               <li><Cloud size={20} aria-hidden="true" /><span><strong>Sync with Google sign-in</strong>Use the same Daybit account on your devices. Check-ins made offline sync when you reconnect.</span></li>
+              <li><Bell size={20} aria-hidden="true" /><span><strong>Get a reminder at the time you choose</strong>Sign in and opt in on a supported device to receive push reminders, even when DAYBIT is closed.</span></li>
             </ul>
           </div>
           <MobilePreview />

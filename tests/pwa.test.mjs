@@ -21,11 +21,13 @@ async function worker(version, existing = [], failInstall = false) {
   const handlers = new Map();
   let skipped = 0;
   const opened = [];
+  const notifications = [];
   runInNewContext(source.replace('/* BUILD CONFIG */ null', JSON.stringify({
     version, shell, files: [[shell, ''], [bundle, '']],
   })), {
     Request, URL, Response,
     self: { location: { origin: 'https://example.test' }, clients: { claim: async () => {}, openWindow: async (url) => { opened.push(url); } },
+      registration: { showNotification: async (title, options) => { notifications.push({ title, options }); } },
       addEventListener: (type, callback) => handlers.set(type, callback),
       skipWaiting: async () => { skipped++; } },
     caches: {
@@ -50,7 +52,7 @@ async function worker(version, existing = [], failInstall = false) {
     handlers.get(type)({ ...details, waitUntil: receive, respondWith: receive });
     return result;
   }
-  return { caches, event, skipped: () => skipped, shell, bundle, opened };
+  return { caches, event, skipped: () => skipped, shell, bundle, opened, notifications };
 }
 
 test('the first offline navigation uses the precached shell and matching bundle', async () => {
@@ -88,4 +90,16 @@ test('a daily reminder notification opens the Today shortcut', async () => {
   await event('notificationclick', { notification });
   assert.equal(closed, true);
   assert.deepEqual(opened, ['https://example.test/?tab=today']);
+});
+
+test('a push shows a generic reminder with no open app or habit data', async () => {
+  const { event, notifications } = await worker('one');
+  await event('push', { data: { json: () => ({ kind: 'daily-reminder', body: 'private data' }) } });
+  assert.equal(notifications.length, 1);
+  assert.equal(notifications[0].title, 'DAYBIT');
+  assert.equal(notifications[0].options.body, 'Time to check in on today’s habits.');
+  assert.equal(notifications[0].options.data.kind, 'daily-reminder');
+  await event('push', { data: { json: () => ({ kind: 'unknown' }) } });
+  await event('push', { data: { json: () => { throw new Error('malformed push'); } } });
+  assert.equal(notifications.length, 1);
 });

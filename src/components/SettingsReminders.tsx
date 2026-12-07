@@ -1,118 +1,158 @@
-import { useId, useState } from 'react';
-import { isReminderTime } from '../utils/dailyReminder';
-import type { ReminderSettings } from '../utils/dailyReminder';
+import { useEffect, useState } from 'react';
+import { legacyReminderTime, isReminderTime } from '../utils/dailyReminder';
+import { pushConfigured, pushSupported, readPushReminder, removePushReminder, savePushReminder, subscribeToReminders } from '../lib/pushReminders';
+import type { PushReminderSchedule } from '../lib/pushReminders';
 
-function ReminderSwitch({ label, detail, checked, disabled, onChange }: {
-  label: string;
-  detail: string;
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (checked: boolean) => void;
+export function SettingsReminders({ accountId, active, offline, appleMobile, installed, onSignIn }: {
+  accountId: string | undefined;
+  active: boolean;
+  offline: boolean;
+  appleMobile: boolean;
+  installed: boolean;
+  onSignIn: () => void;
 }) {
-  const description = useId();
-  return (
-    <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 py-3 has-[:disabled]:cursor-wait">
-      <span className="min-w-0">
-        <span className="block text-sm font-semibold">{label}</span>
-        <span id={description} className="mt-1 block text-sm leading-6 text-[var(--daybit-muted)]">{detail}</span>
-      </span>
-      <span className="relative shrink-0">
-        <input
-          type="checkbox"
-          role="switch"
-          aria-label={label}
-          aria-describedby={description}
-          className="peer sr-only"
-          checked={checked}
-          disabled={disabled}
-          onChange={(event) => onChange(event.target.checked)}
-        />
-        <span aria-hidden="true" className="block h-6 w-11 rounded-full border border-[var(--daybit-muted)] bg-[var(--daybit-subtle)] peer-checked:border-emerald-700 peer-checked:bg-emerald-700 peer-disabled:opacity-50 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--daybit-progress)] motion-safe:transition-colors" />
-        <span aria-hidden="true" className="pointer-events-none absolute left-1 top-1 size-4 rounded-full bg-[var(--daybit-muted)] peer-checked:translate-x-5 peer-checked:bg-white peer-disabled:opacity-50 motion-safe:transition-transform" />
-      </span>
-    </label>
-  );
-}
+  const [time, setTime] = useState(() => {
+    try { return legacyReminderTime(localStorage.getItem(`daybit_reminder_v1:${accountId}`)); }
+    catch { return legacyReminderTime(null); }
+  });
+  const [registration, setRegistration] = useState<ServiceWorkerRegistration>();
+  const [subscription, setSubscription] = useState<PushSubscription | null>(null);
+  const [schedule, setSchedule] = useState<PushReminderSchedule | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [permission, setPermission] = useState<NotificationPermission>(() =>
+    typeof Notification === 'undefined' ? 'default' : Notification.permission);
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const supported = pushSupported();
+  const needsInstall = appleMobile && !installed;
 
-export function SettingsReminders({ settings, error, due, onChange }: {
-  settings: ReminderSettings;
-  error: boolean;
-  due: boolean;
-  onChange: (settings: ReminderSettings) => void;
-}) {
-  const [notificationMessage, setNotificationMessage] = useState<string>();
-  const [requestingPermission, setRequestingPermission] = useState(false);
-  const supportsNotifications = typeof Notification !== 'undefined' && 'serviceWorker' in navigator;
-  const canNotify = supportsNotifications && Notification.permission !== 'denied';
-
-  async function changeDeviceNotifications(checked: boolean) {
-    setNotificationMessage(undefined);
-    if (!checked) {
-      onChange({ ...settings, device: false });
-      return;
-    }
-    setRequestingPermission(true);
-    try {
-      const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
-      if (permission === 'granted') {
-        onChange({ ...settings, device: true });
-      } else {
-        setNotificationMessage('Device notification permission was not granted. In-app reminders still work.');
+  useEffect(() => {
+    if (!active || !accountId || !supported || needsInstall) return;
+    let cancelled = false;
+    const updatePermission = () => setPermission(Notification.permission);
+    async function refresh() {
+      setLoading(true);
+      setLoadFailed(false);
+      try {
+        const worker = await navigator.serviceWorker.getRegistration();
+        if (cancelled) return;
+        setRegistration(worker?.active ? worker : undefined);
+        updatePermission();
+        const current = await worker?.pushManager.getSubscription() ?? null;
+        if (cancelled) return;
+        setSubscription(current);
+        if (offline) return;
+        const saved = current ? await readPushReminder(accountId!, current.endpoint) : null;
+        if (cancelled) return;
+        setSchedule(saved);
+        if (saved) setTime(saved.time);
+        setError('');
+      } catch {
+        if (!cancelled) setLoadFailed(true);
+      } finally {
+        if (!cancelled) setLoading(false);
       }
+    }
+    void refresh();
+    navigator.serviceWorker.addEventListener('controllerchange', refresh);
+    window.addEventListener('focus', updatePermission);
+    return () => {
+      cancelled = true;
+      navigator.serviceWorker.removeEventListener('controllerchange', refresh);
+      window.removeEventListener('focus', updatePermission);
+    };
+  }, [accountId, active, offline, supported, needsInstall]);
+
+  async function enableOrSave() {
+    if (!accountId || !registration || !isReminderTime(time) || busy) return;
+    setBusy(true);
+    setMessage('');
+    setError('');
+    let created: PushSubscription | undefined;
+    try {
+      // A new subscription asks for permission through the browser. Start
+      // that call directly from the click, as Home Screen web apps require.
+      const target = subscription ?? (created = await subscribeToReminders(registration));
+      if (Notification.permission !== 'granted') throw new Error('Notification permission required.');
+      setPermission(Notification.permission);
+      await savePushReminder(accountId, target, { time, zone });
+      try { localStorage.setItem(`daybit_reminder_v1:${accountId}`, JSON.stringify({ time })); }
+      catch { /* The server schedule has already been saved. */ }
+      setSubscription(target);
+      setSchedule({ time, zone });
+      setMessage('Push reminder saved for this device.');
     } catch {
-      setNotificationMessage('Device notifications are unavailable in this browser.');
+      if (created) await created.unsubscribe().catch(() => {});
+      setPermission(Notification.permission);
+      setError(Notification.permission === 'granted'
+        ? 'Could not save the push reminder. Check your connection and try again.'
+        : 'Notification permission was not granted. DAYBIT cannot deliver reminders on this device.');
     } finally {
-      setRequestingPermission(false);
+      setBusy(false);
     }
   }
 
+  async function disable() {
+    if (!accountId || !subscription || busy) return;
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      await removePushReminder(accountId, subscription);
+      setSubscription(null);
+      setSchedule(null);
+      setMessage('Push reminders turned off on this device.');
+    } catch {
+      setError('Could not turn off push reminders. Reconnect and try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const unavailable = needsInstall
+    ? 'Add DAYBIT to the Home Screen on iPhone or iPad, then open it from its icon and allow notifications to receive reminders.'
+    : !supported ? 'This browser cannot deliver push reminders.'
+    : permission === 'denied' ? 'Notifications are blocked. Allow DAYBIT notifications in your device or browser settings to receive reminders.'
+    : !pushConfigured ? 'Push reminders are unavailable on this deployment.'
+    : offline ? 'Reconnect to manage push reminders.'
+    : loading ? 'Checking push reminder settings…'
+    : loadFailed ? 'Could not load reminder settings. Close and reopen Settings to try again.'
+    : !registration ? 'Push reminders need an active DAYBIT app worker. Reload the page online and try again.'
+    : '';
+
   return (
-    <div className="divide-y divide-[var(--daybit-border)] border-y border-[var(--daybit-border)]">
-      <ReminderSwitch
-        label="Daily check-in reminder"
-        detail="Reminders run while Daybit is open on this device."
-        checked={settings.enabled}
-        disabled={requestingPermission}
-        onChange={(enabled) => onChange({ ...settings, enabled })}
-      />
-      {settings.enabled && (
+    <div className="space-y-4">
+      <p className="text-sm leading-6 text-[var(--daybit-muted)]">
+        Push reminders can arrive while DAYBIT is closed on supported devices. Sign in to set a daily reminder on this device.
+      </p>
+      {appleMobile && (!accountId || !needsInstall) && <p className="text-sm leading-6 text-[var(--daybit-muted)]">On iPhone or iPad, add DAYBIT to the Home Screen, open it from its icon, and allow notifications.</p>}
+      {!accountId ? (
+        <button type="button" className="daybit-secondary min-h-11" onClick={onSignIn}>Sign in to set a reminder</button>
+      ) : (
         <>
-          <label className="flex min-h-12 flex-wrap items-center justify-between gap-3 py-3">
-            <span>
-              <span className="block text-sm font-semibold">Reminder time</span>
-              <span className="mt-1 block text-sm leading-6 text-[var(--daybit-muted)]">Uses your device’s local time.</span>
-            </span>
-            <input
-              type="time"
-              aria-label="Reminder time"
-              className="daybit-secondary min-h-11 max-w-full text-base font-medium"
-              value={settings.time}
-              disabled={requestingPermission}
-              onChange={(event) => {
-                if (isReminderTime(event.target.value)) onChange({ ...settings, time: event.target.value });
-              }}
-            />
+          {unavailable && <p role="status" className="text-sm leading-6 text-[var(--daybit-muted)]">{unavailable}</p>}
+          <label className="flex flex-wrap items-center justify-between gap-3 border-y border-[var(--daybit-border)] py-3">
+            <span className="text-sm font-semibold">Reminder time</span>
+            <input type="time" value={time} onChange={(event) => setTime(event.target.value)}
+              disabled={busy || Boolean(unavailable)} className="daybit-secondary min-h-11 max-w-full text-base" />
           </label>
-          {canNotify ? (
-            <ReminderSwitch
-              label="Device notifications"
-              detail="Show the reminder as a notification too."
-              disabled={requestingPermission}
-              checked={settings.device && Notification.permission === 'granted'}
-              onChange={(checked) => void changeDeviceNotifications(checked)}
-            />
-          ) : (
-            <p className="py-3 text-sm leading-6 text-[var(--daybit-muted)]">Device notifications are unavailable here. Reminders appear inside Daybit.</p>
-          )}
+          <p className="text-sm text-[var(--daybit-muted)]">Time zone on this device: {zone}. Save again after changing time zones.</p>
+          {schedule && <p className="text-sm">Saved schedule: {schedule.time} ({schedule.zone})</p>}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={busy || Boolean(unavailable) || !isReminderTime(time)}
+              className="daybit-primary min-h-11 disabled:opacity-50" onClick={() => void enableOrSave()}>
+              {schedule ? 'Save reminder time' : 'Enable push reminders'}
+            </button>
+            {schedule && <button type="button" disabled={busy || loading || offline || !subscription}
+              className="daybit-secondary min-h-11 disabled:opacity-50" onClick={() => void disable()}>Turn off reminders</button>}
+          </div>
         </>
       )}
-      {(notificationMessage || due || error) && (
-        <div className="space-y-1 py-3 text-sm leading-6">
-          {notificationMessage && <p role="status">{notificationMessage}</p>}
-          {due && <p role="status">Today’s check-in reminder is due.</p>}
-          {error && <p role="alert" className="text-rose-700 dark:text-rose-300">This browser could not save your reminder preference.</p>}
-        </div>
-      )}
+      {message && <p role="status" className="text-sm">{message}</p>}
+      {error && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{error}</p>}
     </div>
   );
 }

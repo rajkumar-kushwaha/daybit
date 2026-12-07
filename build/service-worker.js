@@ -42,6 +42,18 @@ self.addEventListener('message', (event) => {
   if (event.data?.type === 'SKIP_WAITING') event.waitUntil(self.skipWaiting());
 });
 
+self.addEventListener('push', (event) => {
+  let payload;
+  try { payload = event.data?.json(); } catch { return; }
+  if (payload?.kind !== 'daily-reminder') return;
+  event.waitUntil(self.registration.showNotification('DAYBIT', {
+    body: 'Time to check in on today’s habits.',
+    icon: '/icons/flame-icon-192.png',
+    tag: 'daybit-daily-reminder',
+    data: { kind: 'daily-reminder' },
+  }));
+});
+
 self.addEventListener('notificationclick', (event) => {
   if (event.notification.data?.kind !== 'daily-reminder') return;
   event.notification.close();
