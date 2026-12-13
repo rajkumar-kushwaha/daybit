@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ArrowDown, ArrowRight, BookOpen, CalendarDays, Bell, Cloud, Download, Flame, Heart, Laptop, LockKeyhole, Menu, Plus, Smartphone, X } from 'lucide-react';
+import { SUPPORT_EMAIL, SUPPORT_MAILTO } from '../lib/supportContact';
 import { DaybitBrand } from './DaybitBrand';
 import { LandingHeatmap, LandingReviews, MobilePreview, TrackerPreview } from './LandingProduct';
 import './landing.css';
@@ -33,7 +34,7 @@ const faq = [
   ['Can I check in for yesterday?', 'Yes. Open Month, turn off the accountability lock, and select the date you want to correct. Turn it back on to limit edits to today.'],
   ['Will check-ins save without internet?', 'Open Daybit online first so it can prepare for offline use. You can then check in without a connection. Signed-in changes are saved on the device and sync when you reconnect.'],
   ['Can I install Daybit without an app store?', 'Yes. Choose Install Daybit in Settings. On iPhone, open Daybit in Safari and choose Add to Home Screen from the Share menu.'],
-  ['Can reminders arrive when DAYBIT is closed?', 'Yes, on supported devices with push enabled. Sign in, choose a time in Settings under Reminders, and allow notifications. On iPhone or iPad, add DAYBIT to the Home Screen and open it from its icon first. If push is unsupported or permission is blocked, reminders cannot be delivered.'],
+  ['Can reminders arrive when DAYBIT is closed?', 'Closed-app reminders worked in our tests on Chrome for macOS and on an Android phone. To set a reminder, sign in, choose a time in Settings under Reminders, and allow notifications. On iPhone and iPad, reminders require adding DAYBIT to the Home Screen and opening it from its icon. Closed-app delivery on those devices is still unverified.'],
   ['Can I export or delete my history?', 'Yes. Download a CSV or JSON file in Settings under Data & Sync. Privacy & Security lets you clear browser habit data as a guest, or delete synced habit data or your account when signed in.'],
 ];
 
@@ -157,7 +158,10 @@ export function LandingPage({ onStartApp, onOpenAuth, onBackToApp }: LandingPage
           <div className="lp-intro"><h2>Frequently asked questions</h2></div>
           <div className="lp-faq-list">
             {faq.map(([question, answer]) => <details key={question}><summary>{question}<Plus size={18} aria-hidden="true" /></summary><p>{answer}</p></details>)}
-            <details id="support"><summary>Where can I report a problem?<Plus size={18} aria-hidden="true" /></summary><p>Sign in and open Help &amp; Feedback in Settings to report a bug or request a feature.</p></details>
+            <details id="support">
+              <summary>How do I get help?<Plus size={18} aria-hidden="true" /></summary>
+              <p>Email <a className="underline underline-offset-2" href={SUPPORT_MAILTO}>{SUPPORT_EMAIL}</a> for support or privacy questions. If you’re signed in, you can also report a bug or request a feature under Help &amp; Feedback in Settings.</p>
+            </details>
           </div>
         </section>
 
@@ -174,7 +178,7 @@ export function LandingPage({ onStartApp, onOpenAuth, onBackToApp }: LandingPage
         <div className="lp-shell">
           <a href="#landing-top" aria-label="Daybit home"><DaybitBrand compact /></a>
           <nav aria-label="Footer">
-            <a href="#features">Features</a><a href="#devices">Install Daybit</a><a href="#support" onClick={() => { const support = document.querySelector<HTMLDetailsElement>('#support'); if (support) support.open = true; }}>Help &amp; Feedback</a>
+            <a href="#features">Features</a><a href="#devices">Install Daybit</a><a href={SUPPORT_MAILTO}>Email support</a>
             <a href="/privacy">Privacy Policy</a><a href="/terms">Terms</a>
           </nav>
         </div>

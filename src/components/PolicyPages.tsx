@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { DaybitBrand } from './DaybitBrand';
 import { useTheme } from '../hooks/useTheme';
+import { SUPPORT_EMAIL, SUPPORT_MAILTO } from '../lib/supportContact';
 import './policy-pages.css';
 
 type PolicySection = {
@@ -64,9 +65,9 @@ const privacy: PolicySection[] = [
   },
   {
     id: 'privacy-questions',
-    title: 'Questions about your data',
+    title: 'Privacy questions and support',
     paragraphs: [
-      'If you have a DAYBIT account, open Help & Feedback in Settings to send a message. This form requires you to be signed in.',
+      <>For privacy questions or help with DAYBIT, email <a href={SUPPORT_MAILTO}>{SUPPORT_EMAIL}</a>. You can contact us as a guest, while signed out, or after deleting your account.</>,
     ],
   },
 ];
@@ -112,7 +113,13 @@ const terms: PolicySection[] = [
   },
 ];
 
-const updated = '2026-12-07';
+const effectiveDay = import.meta.env.VITE_POLICY_EFFECTIVE_DATE;
+const effectiveDate = typeof effectiveDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(effectiveDay)
+  ? new Date(`${effectiveDay}T00:00:00Z`)
+  : null;
+const effectiveLabel = effectiveDate && Number.isFinite(effectiveDate.getTime()) && effectiveDate.toISOString().slice(0, 10) === effectiveDay
+  ? new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' }).format(effectiveDate)
+  : null;
 
 export function PolicyPages({ page }: { page: 'privacy' | 'terms' }) {
   useTheme();
@@ -121,6 +128,9 @@ export function PolicyPages({ page }: { page: 'privacy' | 'terms' }) {
   const sections = isPrivacy ? privacy : terms;
   const otherTitle = isPrivacy ? 'Terms of Service' : 'Privacy Policy';
   const otherUrl = isPrivacy ? '/terms' : '/privacy';
+  const updated = isPrivacy
+    ? { date: '2026-12-13', label: 'December 13, 2026' }
+    : { date: '2026-12-07', label: 'December 7, 2026' };
 
   useEffect(() => {
     document.title = `${title} · DAYBIT`;
@@ -139,9 +149,10 @@ export function PolicyPages({ page }: { page: 'privacy' | 'terms' }) {
         <header className="policy-intro">
           <h1>{title}</h1>
           <p>{isPrivacy ? 'How DAYBIT handles your information, where it’s stored, and what you can control.' : 'What to know about using DAYBIT, syncing your habits, and keeping a copy of your history.'}</p>
+          {isPrivacy && <p>DAYBIT is operated by Rajkumar Kushwaha.</p>}
           <dl className="policy-dates">
-            <div><dt>Effective date</dt><dd>Pending publication</dd></div>
-            <div><dt>Last updated</dt><dd><time dateTime={updated}>December 7, 2026</time></dd></div>
+            <div><dt>Effective date</dt><dd>{effectiveLabel ? <time dateTime={effectiveDay}>{effectiveLabel}</time> : 'Pending publication'}</dd></div>
+            <div><dt>Last updated</dt><dd><time dateTime={updated.date}>{updated.label}</time></dd></div>
           </dl>
         </header>
         <div className="policy-grid">

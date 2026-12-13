@@ -8,7 +8,9 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "push:send": "node scripts/send-push-reminders.mjs"
+    "push:send": "node scripts/send-push-reminders.mjs",
+    "dev:staging": "node scripts/dev-staging.mjs",
+    "preview:staging": "node scripts/dev-staging.mjs --preview"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.117.3",

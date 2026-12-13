@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Bell, ChevronLeft, ChevronRight, Cloud, MessageSquare, Moon, ShieldCheck, Smartphone, Sun, SunMoon, UserRound } from 'lucide-react';
 import type { HabitProfile } from '../lib/habitProfile';
+import { SUPPORT_EMAIL, SUPPORT_MAILTO } from '../lib/supportContact';
 import type { Theme } from '../hooks/useTheme';
 import type { HabitExportFormat } from '../utils/habitExport';
 import { HabitExportControls } from './HabitExportControls';
@@ -206,6 +207,9 @@ export function Settings({
           </SettingsSection>
 
           <SettingsSection id="feedback" active={active}>
+            <p className={`mb-5 ${muted}`}>
+              For support or privacy questions, email <a className="font-medium text-[var(--daybit-text)] underline underline-offset-2" href={SUPPORT_MAILTO}>{SUPPORT_EMAIL}</a>. You can email us without signing in.
+            </p>
             <FeedbackForm key={user?.id ?? 'guest'} accountId={user?.id} offline={offline} onSignIn={onSignIn} />
           </SettingsSection>
         </div>

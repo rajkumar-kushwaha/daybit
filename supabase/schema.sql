@@ -1,5 +1,5 @@
 -- Daybit Database Schema for Supabase
--- Run this in your Supabase SQL Editor: https://supabase.com/dashboard/project/sfmpfkzswawjodzilpes/sql/new
+-- Bootstrap an empty project only after verifying the intended project reference.
 
 -- 1. Create or ensure habits table exists with composite primary key (user_id, id)
 create table if not exists public.habits (

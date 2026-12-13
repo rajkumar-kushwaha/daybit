@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
@@ -25,7 +26,7 @@ async function worker(version, existing = [], failInstall = false) {
   runInNewContext(source.replace('/* BUILD CONFIG */ null', JSON.stringify({
     version, shell, files: [[shell, ''], [bundle, '']],
   })), {
-    Request, URL, Response,
+    Request, URL, Response, crypto: { randomUUID },
     self: { location: { origin: 'https://example.test' }, clients: { claim: async () => {}, openWindow: async (url) => { opened.push(url); } },
       registration: { showNotification: async (title, options) => { notifications.push({ title, options }); } },
       addEventListener: (type, callback) => handlers.set(type, callback),
@@ -99,7 +100,12 @@ test('a push shows a generic reminder with no open app or habit data', async () 
   assert.equal(notifications[0].title, 'DAYBIT');
   assert.equal(notifications[0].options.body, 'Time to check in on today’s habits.');
   assert.equal(notifications[0].options.data.kind, 'daily-reminder');
+  assert.equal(notifications[0].options.requireInteraction, true);
+  assert.match(notifications[0].options.tag, /^daybit-daily-reminder-/);
+  await event('push', { data: { json: () => ({ kind: 'daily-reminder' }) } });
+  assert.notEqual(notifications[1].options.tag, notifications[0].options.tag);
+  assert.equal(notifications[1].options.requireInteraction, true);
   await event('push', { data: { json: () => ({ kind: 'unknown' }) } });
   await event('push', { data: { json: () => { throw new Error('malformed push'); } } });
-  assert.equal(notifications.length, 1);
+  assert.equal(notifications.length, 2);
 });

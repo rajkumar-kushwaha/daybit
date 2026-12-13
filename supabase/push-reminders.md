@@ -4,9 +4,9 @@ DAYBIT saves one daily schedule per opted-in browser subscription. The saved loc
 
 ## Prepare an isolated staging environment
 
-1. Use a staging Supabase project and an HTTPS staging origin. Configure staging Google OAuth before testing signed-in reminders. Apply the repository migrations in order to staging, including `20261207000100_push_reminders.sql` after the founder dashboard migration. Verify account deletion and session revocation remove the applicable rows.
+1. Use the verified staging Supabase project and an HTTPS staging origin. For desktop Chrome testing on the same machine, `npm run preview:staging` serves the current service worker on the trusted loopback origin at `http://127.0.0.1:5175`. Use a separate HTTPS origin for a physical mobile device. Configure staging Google OAuth before testing signed-in reminders. Apply the complete [migration chain](../docs/release-checklist.md#database-dependency-order) in order. Verify account deletion and session revocation remove the applicable rows.
 2. Generate a dedicated staging VAPID pair with `npx --no-install web-push generate-vapid-keys` after `npm ci`. Use an operator-controlled `mailto:` address or HTTPS contact URL as the VAPID subject. Keep the private key in the worker's secret store. Save the pair securely since changing it can require users to opt in again.
-3. Set the staging frontend's `VITE_PUSH_PUBLIC_KEY` to that public key. Use the staging project's existing public Supabase frontend configuration. Build and serve over HTTPS, then confirm the new service worker activates. Leave `VITE_PUSH_PUBLIC_KEY` unset on frontends where dispatch is not configured.
+3. Set the staging frontend's `VITE_PUSH_PUBLIC_KEY` to that public key. For the loopback preview, enter it in the ignored `.env.staging.local` file and restart the launcher. On an HTTPS staging host, rebuild the frontend with its staging configuration. Confirm the new service worker activates. Leave `VITE_PUSH_PUBLIC_KEY` unset on frontends where dispatch is not configured.
 4. Configure a separate Node worker with the following environment variables. Set these explicitly in the worker runtime. The script reads process environment variables and does not load the frontend's `.env` or use its fallback configuration.
 
    | Variable | Value |

@@ -28,6 +28,11 @@ test('founder dashboard enforces live admin access and returns only aggregate me
     await db.exec(await source('schema.sql'));
     const legacy = 'f0000000-0000-4000-8000-000000000001';
     const legacySession = 'f1000000-0000-4000-8000-000000000001';
+    const operationId = 'f2000000-0000-4000-8000-000000000001';
+    const epochZeroCheckin = { kind: 'checkin', habitId: 'legacy-water', date: '2024-02-29', completed: true, epoch: 0 };
+    const applyLegacyOperation = async (operation) => (await db.query(
+      'select public.apply_habit_operation($1, $2, $3) as result', [legacy, operationId, operation],
+    )).rows[0].result;
     await db.query('insert into auth.users (id) values ($1)', [legacy]);
     await db.query('insert into auth.sessions (id, user_id) values ($1, $2)', [legacySession, legacy]);
     await db.exec('grant select, insert, update, delete on public.habits to authenticated');
@@ -40,12 +45,16 @@ test('founder dashboard enforces live admin access and returns only aggregate me
       if (name.startsWith('20261204000100') || name.startsWith('20261204000200')) {
         await db.exec(`set role authenticated; set request.jwt.claim.sub = '${legacy}';`);
         const legacyWrite = () => db.query("update public.habits set name = name where id = 'legacy-water'");
-        if (name.startsWith('20261204000100')) await legacyWrite();
-        else await assert.rejects(legacyWrite(), { code: '42501' });
+        if (name.startsWith('20261204000100')) {
+          await legacyWrite();
+          assert.equal(await applyLegacyOperation(epochZeroCheckin), 'applied');
+        } else await assert.rejects(legacyWrite(), { code: '42501' });
         await db.exec('reset role');
       }
     }
     await db.exec(`set role authenticated; set request.jwt.claim.sub = '${legacy}'; set request.jwt.claims = '${JSON.stringify({ session_id: legacySession })}';`);
+    assert.equal(await applyLegacyOperation(epochZeroCheckin), 'applied');
+    await assert.rejects(applyLegacyOperation({ ...epochZeroCheckin, completed: false }), { code: '22023' });
     const migrated = (await db.query('select public.read_habit_workspace($1) as result', [legacy])).rows[0].result;
     assert.equal(migrated.epoch, 0);
     assert.equal(migrated.habits[0].id, 'legacy-water');

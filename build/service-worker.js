@@ -49,7 +49,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(self.registration.showNotification('DAYBIT', {
     body: 'Time to check in on today’s habits.',
     icon: '/icons/flame-icon-192.png',
-    tag: 'daybit-daily-reminder',
+    tag: `daybit-daily-reminder-${crypto.randomUUID()}`,
+    requireInteraction: true,
     data: { kind: 'daily-reminder' },
   }));
 });
