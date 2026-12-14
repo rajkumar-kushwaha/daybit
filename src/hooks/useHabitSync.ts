@@ -160,7 +160,10 @@ export function useHabitSync(accountId: string | undefined, onRemoved: (id: stri
         .on('postgres_changes', {
           event: '*', schema: 'public', table: 'habits', filter: `user_id=eq.${id}`,
         }, requestSync)
-        .subscribe();
+        .subscribe((status) => {
+          // An edit can land between the online refresh and the channel rejoin.
+          if (status === 'SUBSCRIBED') requestSync();
+        });
       unsubscribeRealtime = () => { void supabase.removeChannel(realtime); };
     }).catch(() => {
       // Focus and online events still drive synchronization without Realtime.
