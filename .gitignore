@@ -25,4 +25,15 @@ dist-ssr
 
 # Environment
 .env
-.env.local
+.env.*
+!.env.example
+.pgpass
+
+# Local database exports
+backups/
+*.age
+*.backup
+*.dump
+*.pgdump
+*.sql.gz
+*.sql.zst

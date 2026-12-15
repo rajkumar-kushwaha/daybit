@@ -18,17 +18,6 @@ export interface Habit {
   description?: string;
 }
 
-export interface DayStat {
-  dateStr: string;
-  dayNumber: number;
-  dayOfWeek: string;
-  isToday: boolean;
-  isWeekend: boolean;
-  completedCount: number;
-  totalHabits: number;
-  percentage: number;
-}
-
 export interface MonthSummary {
   totalLogged: number;
   totalPossible: number;

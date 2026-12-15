@@ -1,10 +1,10 @@
+import { DaybitBrand } from './DaybitBrand';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   Plus,
   RotateCcw,
   Flame,
   Cloud,
-  RefreshCw,
   LogOut,
   Sun,
   Moon,
@@ -16,7 +16,7 @@ import {
   ArrowUpDown,
   Sparkles,
 } from 'lucide-react';
-import { User } from '@supabase/supabase-js';
+import type { HabitProfile } from '../lib/habitProfile';
 import { Theme } from '../hooks/useTheme';
 import { getMonthName } from '../utils/dateUtils';
 
@@ -29,8 +29,10 @@ interface HeaderProps {
   daysCount: number;
   onOpenAddModal: () => void;
   bestStreak: number;
-  user: User | null;
-  isSyncing: boolean;
+  user: HabitProfile | null;
+  accountStatus: string;
+  onOpenSettings: () => void;
+  syncWarning?: string;
   onOpenAuthModal: () => void;
   onSignOut: () => void;
   theme: Theme;
@@ -41,6 +43,8 @@ interface HeaderProps {
   onToggleReorderMode?: () => void;
   isReorderMode?: boolean;
   onOpenLanding?: () => void;
+  onOpenFocus: () => void;
+  onOpenExport: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -53,7 +57,9 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenAddModal,
   bestStreak,
   user,
-  isSyncing,
+  accountStatus,
+  onOpenSettings,
+  syncWarning,
   onOpenAuthModal,
   onSignOut,
   theme,
@@ -64,6 +70,8 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleReorderMode,
   isReorderMode = false,
   onOpenLanding,
+  onOpenFocus,
+  onOpenExport,
 }) => {
   const displayName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || '';
 
@@ -105,8 +113,21 @@ export const Header: React.FC<HeaderProps> = ({
     };
   }, [isDesktopMenuOpen, isMobileMenuOpen]);
 
+  const accountIndicator = (
+    <button
+      type="button"
+      onClick={onOpenSettings}
+      aria-label="Open account settings"
+      title={syncWarning ?? accountStatus}
+      className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[var(--daybit-border)] px-2 text-[11px] font-medium hover:bg-[var(--daybit-subtle)]"
+    >
+      {user ? <Cloud className="size-3.5 shrink-0" aria-hidden="true" /> : <UserIcon className="size-3.5 shrink-0" aria-hidden="true" />}
+      <span>{accountStatus}</span>
+    </button>
+  );
+
   return (
-    <header className="sticky top-0 z-30 backdrop-blur-xl bg-white/95 dark:bg-[#0b0f19]/95 border-b border-slate-200/80 dark:border-slate-800/80 shadow-xs transition-colors duration-200">
+    <header className="sticky top-0 z-30 bg-[var(--daybit-panel)] border-b border-[var(--daybit-border)] transition-colors duration-200">
       <div className="max-w-[1700px] mx-auto px-3 sm:px-6 py-2 sm:py-2.5">
         
         {/* ─────────────────────────────────────────────────────────────
@@ -115,47 +136,15 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="flex md:hidden flex-col gap-2">
           {/* Top Row: Logo + Streak + Three Dots Menu */}
           <div className="flex items-center justify-between gap-2">
-            {/* Brand Logo & Wordmark Lockup (Mobile) */}
-            <div className="flex items-center gap-2 select-none shrink-0 cursor-pointer">
-              <img
-                src="/icons/flame-emblem.png"
-                alt="Daybit"
-                className="w-7 h-7 object-contain shrink-0 drop-shadow-xs block dark:hidden"
-              />
-              <img
-                src="/icons/flame-emblem.png"
-                alt="Daybit"
-                className="w-7 h-7 object-contain shrink-0 drop-shadow-[0_0_10px_rgba(245,158,11,0.3)] hidden dark:block"
-              />
-              <div className="flex items-center font-black tracking-[-0.03em] text-[1.1rem] leading-none select-none">
-                <span className="text-slate-900 dark:text-white transition-colors duration-200">
-                  Day
-                </span>
-                <span className="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 dark:from-amber-400 dark:via-orange-400 dark:to-yellow-300 bg-clip-text text-transparent">
-                  bit
-                </span>
-              </div>
-            </div>
+            <DaybitBrand compact />
 
             {/* Right Action Icons */}
             <div className="flex items-center gap-1.5 shrink-0">
-              {/* Cloud Sync Status Indicator */}
-              {user && (
-                <div
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 transition-all"
-                  title={isSyncing ? 'Syncing with Google Cloud...' : 'Synced with Google Cloud'}
-                >
-                  {isSyncing ? (
-                    <RefreshCw className="w-3.5 h-3.5 text-amber-500 animate-spin" />
-                  ) : (
-                    <Cloud className="w-3.5 h-3.5 text-emerald-500" />
-                  )}
-                </div>
-              )}
+              {accountIndicator}
 
               {/* Streak Pill */}
-              <div className="inline-flex h-7 items-center gap-1 px-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 text-xs font-bold">
-                <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+              <div title="Best streak to date" className="inline-flex h-7 items-center gap-1 px-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 text-xs font-bold">
+                <Flame className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                 <span>{bestStreak}d</span>
               </div>
 
@@ -182,6 +171,19 @@ export const Header: React.FC<HeaderProps> = ({
                     className="absolute right-0 top-full mt-1.5 w-60 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1 z-50 animate-fade-in divide-y divide-slate-100 dark:divide-slate-800"
                   >
                     <div className="p-1">
+                      {[
+                        { label: 'Settings', action: onOpenSettings },
+                        { label: 'Focus mode', action: onOpenFocus },
+                        { label: 'Export data', action: onOpenExport },
+                      ].map(({ label, action }) => (
+                        <button
+                          key={label}
+                          type="button"
+                          role="menuitem"
+                          className="w-full rounded-xl px-3 py-2 text-left text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800/70"
+                          onClick={() => { setIsMobileMenuOpen(false); action(); }}
+                        >{label}</button>
+                      ))}
                       {/* Reorder Habits Action */}
                       {onToggleReorderMode && (
                         <button
@@ -232,7 +234,6 @@ export const Header: React.FC<HeaderProps> = ({
                             <Download className="w-4 h-4 text-emerald-500" />
                             <span>Install App</span>
                           </div>
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">Free</span>
                         </button>
                       )}
 
@@ -247,7 +248,6 @@ export const Header: React.FC<HeaderProps> = ({
                             <Sparkles className="w-4 h-4 text-amber-500" />
                             <span>About Daybit</span>
                           </div>
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-500 dark:text-amber-400">Intro</span>
                         </button>
                       )}
                     </div>
@@ -265,7 +265,7 @@ export const Header: React.FC<HeaderProps> = ({
                                 </span>
                               </div>
                               <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 shrink-0">
-                                Synced
+                                {accountStatus}
                               </span>
                             </div>
                             {user.email && (
@@ -359,27 +359,7 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="hidden md:flex md:items-center md:justify-between gap-3">
           {/* Left: Brand Logo + Month Navigation */}
           <div className="flex items-center gap-4">
-            {/* Brand Logo & Wordmark Lockup */}
-            <div className="flex items-center gap-2.5 select-none shrink-0 cursor-pointer group transition-opacity hover:opacity-95">
-              <img
-                src="/icons/flame-emblem.png"
-                alt="Daybit"
-                className="w-8 h-8 object-contain shrink-0 drop-shadow-xs transition-transform duration-300 group-hover:scale-105 block dark:hidden"
-              />
-              <img
-                src="/icons/flame-emblem.png"
-                alt="Daybit"
-                className="w-8 h-8 object-contain shrink-0 drop-shadow-[0_0_12px_rgba(245,158,11,0.3)] transition-transform duration-300 group-hover:scale-105 hidden dark:block"
-              />
-              <div className="flex items-center font-black tracking-[-0.035em] text-[1.25rem] leading-none select-none">
-                <span className="text-slate-900 dark:text-white transition-colors duration-200">
-                  Day
-                </span>
-                <span className="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 dark:from-amber-400 dark:via-orange-400 dark:to-yellow-300 bg-clip-text text-transparent drop-shadow-xs">
-                  bit
-                </span>
-              </div>
-            </div>
+            <DaybitBrand />
 
             <div className="h-5 w-px bg-slate-200 dark:bg-slate-700/80" />
 
@@ -430,29 +410,11 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Right: Streak, New Habit, More Menu */}
           <div className="flex items-center gap-2">
-            {/* Cloud Sync Indicator (Desktop) */}
-            {user && (
-              <div
-                className="inline-flex h-8 items-center gap-1.5 px-2.5 rounded-lg bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 text-xs font-semibold text-slate-600 dark:text-slate-300 shadow-2xs transition-all"
-                title={isSyncing ? 'Syncing changes with Google Cloud...' : 'All changes saved to Google Cloud'}
-              >
-                {isSyncing ? (
-                  <>
-                    <RefreshCw className="w-3.5 h-3.5 text-amber-500 animate-spin" />
-                    <span className="text-[11px] text-amber-600 dark:text-amber-400">Syncing...</span>
-                  </>
-                ) : (
-                  <>
-                    <Cloud className="w-3.5 h-3.5 text-emerald-500" />
-                    <span className="text-[11px] text-emerald-600 dark:text-emerald-400">Synced</span>
-                  </>
-                )}
-              </div>
-            )}
+            {accountIndicator}
 
             {/* Streak Counter Pill */}
-            <div className="inline-flex h-8 items-center gap-1.5 px-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 text-xs font-semibold shadow-2xs">
-              <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500 animate-pulse" />
+            <div title="Best streak to date" className="inline-flex h-8 items-center gap-1.5 px-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 text-xs font-semibold shadow-2xs">
+              <Flame className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
               <span className="font-extrabold text-amber-950 dark:text-amber-100">{bestStreak}d</span>
             </div>
 
@@ -487,6 +449,19 @@ export const Header: React.FC<HeaderProps> = ({
                   className="absolute right-0 top-full mt-2 w-64 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1 z-50 animate-fade-in divide-y divide-slate-100 dark:divide-slate-800"
                 >
                   <div className="p-1">
+                    {[
+                      { label: 'Settings', action: onOpenSettings },
+                      { label: 'Focus mode', action: onOpenFocus },
+                      { label: 'Export data', action: onOpenExport },
+                    ].map(({ label, action }) => (
+                      <button
+                        key={label}
+                        type="button"
+                        role="menuitem"
+                        className="w-full rounded-xl px-3 py-2 text-left text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800/70"
+                        onClick={() => { setIsDesktopMenuOpen(false); action(); }}
+                      >{label}</button>
+                    ))}
                     {/* Reorder Habits Action */}
                     {onToggleReorderMode && (
                       <button
@@ -537,7 +512,6 @@ export const Header: React.FC<HeaderProps> = ({
                           <Download className="w-4 h-4 text-emerald-500" />
                           <span>Install App</span>
                         </div>
-                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">Free</span>
                       </button>
                     )}
 
@@ -552,7 +526,6 @@ export const Header: React.FC<HeaderProps> = ({
                           <Sparkles className="w-4 h-4 text-amber-500" />
                           <span>About Daybit</span>
                         </div>
-                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-500 dark:text-amber-400">Intro</span>
                       </button>
                     )}
                   </div>
@@ -570,7 +543,7 @@ export const Header: React.FC<HeaderProps> = ({
                               </span>
                             </div>
                             <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 shrink-0">
-                              Synced
+                                {accountStatus}
                             </span>
                           </div>
                           {user.email && (
